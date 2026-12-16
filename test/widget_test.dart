@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:cek_jalan/main.dart';
+import 'package:cek_jalan/app.dart';
 
 void main() {
   testWidgets('CekJalanApp smoke test', (WidgetTester tester) async {
