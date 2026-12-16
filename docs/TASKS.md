@@ -136,7 +136,7 @@ Seluruh 15 task dibagi secara **vertikal (UI Screen + Provider + Repository)** u
 
 ### T14 — Tindak Lanjut Petugas (`PetugasFollowUpScreen`)
 - **Penanggung Jawab:** Wila
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **File/Folder Utama:** `lib/repositories/report_repository.dart`, `lib/providers/followup_provider.dart`, `lib/screens/detail/petugas_followup_screen.dart`
 - **Acceptance Criteria:**
   - Hanya dapat digunakan oleh peran `Petugas` untuk memperbarui status (`Menunggu` → `Diproses` → `Selesai`) dan mengisi catatan tindak lanjut (wajib min. karakter).
