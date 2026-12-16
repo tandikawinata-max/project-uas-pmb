@@ -127,7 +127,7 @@ Seluruh 15 task dibagi secara **vertikal (UI Screen + Provider + Repository)** u
 
 ### T13 — Detail Laporan & Bukti Perbaikan (`ReportDetailScreen`)
 - **Penanggung Jawab:** Wila
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **File/Folder Utama:** `lib/repositories/report_repository.dart`, `lib/providers/report_detail_provider.dart`, `lib/screens/detail/report_detail_screen.dart`
 - **Acceptance Criteria:**
   - Menampilkan foto masalah, judul, deskripsi, kategori, keparahan, koordinat GPS, status terkini, dan riwayat catatan dari `report_followups`.
