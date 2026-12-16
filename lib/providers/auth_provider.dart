@@ -1,6 +1,67 @@
 import 'package:flutter/foundation.dart';
+import '../repositories/auth_repository.dart';
 
-/// Provider state autentikasi pengguna (Login & Register).
 class AuthProvider extends ChangeNotifier {
-  // TODO: Implementasi state & pemanggilan AuthRepository sesuai docs/TASKS.md
+  final AuthRepository _authRepository;
+
+  AuthProvider({AuthRepository? authRepository})
+      : _authRepository = authRepository ?? AuthRepository();
+
+  bool _isLoading = false;
+  String? _errorMessage;
+  UserProfile? _currentUser;
+
+  bool get isLoading => _isLoading;
+  String? get errorMessage => _errorMessage;
+  UserProfile? get currentUser => _currentUser;
+  bool get isLoggedIn => _currentUser != null;
+
+  void clearError() {
+    if (_errorMessage != null) {
+      _errorMessage = null;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> login({
+    required String email,
+    required String password,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final profile = await _authRepository.login(
+        email: email,
+        password: password,
+      );
+      _currentUser = profile;
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _currentUser = null;
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<void> logout() async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      await _authRepository.logout();
+      _currentUser = null;
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
 }
