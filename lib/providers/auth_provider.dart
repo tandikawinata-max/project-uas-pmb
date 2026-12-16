@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../repositories/auth_repository.dart';
 
 class AuthProvider extends ChangeNotifier {
@@ -42,6 +43,40 @@ class AuthProvider extends ChangeNotifier {
       return true;
     } catch (e) {
       _currentUser = null;
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  // <-- TAMBAHKAN METHOD REGISTER DI SINI -->
+  Future<bool> register({
+    required String fullName,
+    required String email,
+    required String password,
+    required String role,
+    String phone = '',
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final profile = await _authRepository.register(
+        fullName: fullName,
+        email: email,
+        password: password,
+        role: role,
+        phone: phone,
+      );
+      final hasActiveSession =
+          Supabase.instance.client.auth.currentSession != null;
+      _currentUser = hasActiveSession ? profile : null;
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
       _isLoading = false;
       notifyListeners();

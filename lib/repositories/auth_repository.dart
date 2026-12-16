@@ -4,20 +4,26 @@ class UserProfile {
   final String id;
   final String email;
   final String fullName;
+  final String phone;
   final String role;
 
   const UserProfile({
     required this.id,
     required this.email,
     required this.fullName,
+    this.phone = '',
     required this.role,
   });
 
-  factory UserProfile.fromMap(Map<String, dynamic> map, {String fallbackEmail = ''}) {
+  factory UserProfile.fromMap(
+    Map<String, dynamic> map, {
+    String fallbackEmail = '',
+  }) {
     return UserProfile(
       id: (map['id'] ?? '').toString(),
       email: (map['email'] ?? fallbackEmail).toString(),
       fullName: (map['full_name'] ?? map['name'] ?? 'Pengguna').toString(),
+      phone: (map['phone'] ?? '').toString(),
       role: (map['role'] ?? 'masyarakat').toString(),
     );
   }
@@ -58,9 +64,80 @@ class AuthRepository {
           raw.contains('network') ||
           raw.contains('failed host lookup') ||
           raw.contains('connection')) {
-        throw Exception('Koneksi jaringan bermasalah. Periksa internet Anda lalu coba lagi.');
+        throw Exception(
+          'Koneksi jaringan bermasalah. Periksa internet Anda lalu coba lagi.',
+        );
       }
       rethrow;
+    }
+  }
+
+  Future<UserProfile> register({
+    required String fullName,
+    required String email,
+    required String password,
+    required String role,
+    String phone = '',
+  }) async {
+    final cleanEmail = email.trim();
+    final cleanName = fullName.trim();
+    final cleanPhone = phone.trim();
+    final normalizedRole =
+        role.trim().toLowerCase() == 'petugas' ? 'petugas' : 'masyarakat';
+
+    try {
+      final response = await _client.auth.signUp(
+        email: cleanEmail,
+        password: password,
+        data: {
+          'full_name': cleanName,
+          'phone': cleanPhone,
+          'role': normalizedRole,
+        },
+      );
+
+      final user = response.user;
+      if (user == null) {
+        throw Exception('Pendaftaran gagal. Silakan coba kembali.');
+      }
+
+      if (_client.auth.currentSession != null) {
+        try {
+          await _client.from('profiles').upsert({
+            'id': user.id,
+            'email': cleanEmail,
+            'full_name': cleanName,
+            'phone': cleanPhone,
+            'role': normalizedRole,
+          });
+        } on PostgrestException {
+          // Diabaikan jika baris profil sudah otomatis dibuat oleh trigger database
+        }
+      }
+
+      return UserProfile(
+        id: user.id,
+        email: cleanEmail,
+        fullName: cleanName,
+        phone: cleanPhone,
+        role: normalizedRole,
+      );
+    } on AuthException catch (e) {
+      throw Exception(_mapAuthError(e.message));
+    } catch (e) {
+      final raw = e.toString().toLowerCase();
+      if (raw.contains('socket') ||
+          raw.contains('network') ||
+          raw.contains('failed host lookup') ||
+          raw.contains('connection')) {
+        throw Exception(
+          'Koneksi jaringan bermasalah. Periksa internet Anda lalu coba lagi.',
+        );
+      }
+      final cleaned = e.toString().replaceFirst('Exception: ', '');
+      throw Exception(
+        cleaned.isNotEmpty ? cleaned : 'Gagal mendaftarkan akun.',
+      );
     }
   }
 
@@ -68,7 +145,6 @@ class AuthRepository {
     required String userId,
     String fallbackEmail = '',
   }) async {
-    // Sesuaikan nama tabel ('profiles') dan kolomnya dengan supabase/schema.sql
     final data = await _client
         .from('profiles')
         .select()
@@ -76,15 +152,19 @@ class AuthRepository {
         .maybeSingle();
 
     if (data == null) {
+      final metadata = _client.auth.currentUser?.userMetadata;
       final metadataRole =
-          _client.auth.currentUser?.userMetadata?['role']?.toString() ?? 'masyarakat';
+          metadata?['role']?.toString() ?? 'masyarakat';
       final metadataName =
-          _client.auth.currentUser?.userMetadata?['full_name']?.toString() ?? 'Pengguna';
+          metadata?['full_name']?.toString() ?? 'Pengguna';
+      final metadataPhone =
+          metadata?['phone']?.toString() ?? '';
 
       return UserProfile(
         id: userId,
         email: fallbackEmail,
         fullName: metadataName,
+        phone: metadataPhone,
         role: metadataRole,
       );
     }
@@ -104,9 +184,17 @@ class AuthRepository {
     if (lower.contains('email not confirmed')) {
       return 'Email belum terverifikasi. Silakan cek kotak masuk email Anda.';
     }
-    if (lower.contains('too many requests')) {
-      return 'Terlalu banyak percobaan masuk. Coba lagi beberapa saat.';
+    if (lower.contains('already registered') ||
+        lower.contains('user already exists')) {
+      return 'Email ini sudah terdaftar. Silakan gunakan email lain atau masuk.';
     }
-    return message.isNotEmpty ? message : 'Gagal masuk ke akun.';
+    if (lower.contains('weak password') ||
+        lower.contains('password should be at least')) {
+      return 'Kata sandi terlalu lemah (minimal 6 karakter).';
+    }
+    if (lower.contains('too many requests')) {
+      return 'Terlalu banyak percobaan. Coba lagi beberapa saat.';
+    }
+    return message.isNotEmpty ? message : 'Terjadi kesalahan autentikasi.';
   }
 }
