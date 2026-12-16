@@ -114,9 +114,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final primary = theme.colorScheme.primary;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Daftar Akun'),
-      ),
+      appBar: AppBar(title: const Text('Daftar Akun')),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -159,7 +157,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           onSelectionChanged: auth.isLoading
                               ? null
                               : (selection) {
-                                  setState(() => _selectedRole = selection.first);
+                                  setState(
+                                    () => _selectedRole = selection.first,
+                                  );
                                 },
                         ),
                         const SizedBox(height: 16),
@@ -229,8 +229,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               onPressed: auth.isLoading
                                   ? null
                                   : () => setState(
-                                        () => _obscurePassword = !_obscurePassword,
-                                      ),
+                                      () =>
+                                          _obscurePassword = !_obscurePassword,
+                                    ),
                               icon: Icon(
                                 _obscurePassword
                                     ? Icons.visibility_outlined
@@ -256,9 +257,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               onPressed: auth.isLoading
                                   ? null
                                   : () => setState(
-                                        () => _obscureConfirmPassword =
-                                            !_obscureConfirmPassword,
-                                      ),
+                                      () => _obscureConfirmPassword =
+                                          !_obscureConfirmPassword,
+                                    ),
                               icon: Icon(
                                 _obscureConfirmPassword
                                     ? Icons.visibility_outlined
@@ -287,8 +288,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                       if (widget.onNavigateToLogin != null) {
                                         widget.onNavigateToLogin!();
                                       } else {
-                                        Navigator.of(context)
-                                            .pushReplacementNamed('/login');
+                                        Navigator.of(
+                                          context,
+                                        ).pushReplacementNamed('/login');
                                       }
                                     },
                               child: Text(
