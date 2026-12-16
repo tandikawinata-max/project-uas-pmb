@@ -10,10 +10,7 @@ import '../../widgets/primary_button.dart';
 class ProfileScreen extends StatefulWidget {
   final VoidCallback? onLogoutSuccess;
 
-  const ProfileScreen({
-    super.key,
-    this.onLogoutSuccess,
-  });
+  const ProfileScreen({super.key, this.onLogoutSuccess});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -136,8 +133,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       builder: (context, profileProvider, authProvider, _) {
         final profile = profileProvider.profile ?? authProvider.currentUser;
         final isPetugas = profile != null && _isPetugasRole(profile.role);
-        final headerBg =
-            isPetugas ? AppColors.primary : const Color(0xFF1D4ED8);
+        final headerBg = isPetugas
+            ? AppColors.primary
+            : const Color(0xFF1D4ED8);
 
         return Scaffold(
           backgroundColor: const Color(0xFFF3F6FA),
@@ -209,10 +207,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
-                profileProvider.errorMessage!,
-                textAlign: TextAlign.center,
-              ),
+              Text(profileProvider.errorMessage!, textAlign: TextAlign.center),
               const SizedBox(height: 18),
               PrimaryButton(
                 label: 'Coba Lagi',
@@ -254,10 +249,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               PrimaryButton(
                 label: 'Ke Halaman Masuk',
                 onPressed: () {
-                  Navigator.of(context).pushNamedAndRemoveUntil(
-                    '/login',
-                    (route) => false,
-                  );
+                  Navigator.of(
+                    context,
+                  ).pushNamedAndRemoveUntil('/login', (route) => false);
                 },
               ),
             ],
@@ -266,8 +260,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
     }
 
-    final phoneDisplay =
-        profile.phone.trim().isNotEmpty ? profile.phone.trim() : '-';
+    final phoneDisplay = profile.phone.trim().isNotEmpty
+        ? profile.phone.trim()
+        : '-';
 
     return RefreshIndicator(
       onRefresh: () => profileProvider.loadProfile(
@@ -635,20 +630,14 @@ class _StatCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             value,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 2),
           Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11,
-              color: Colors.grey[600],
-            ),
+            style: TextStyle(fontSize: 11, color: Colors.grey[600]),
           ),
         ],
       ),
@@ -710,11 +699,7 @@ class _MenuCard extends StatelessWidget {
               onTap: items[i].onTap,
             ),
             if (i < items.length - 1)
-              Divider(
-                height: 1,
-                indent: 48,
-                color: Colors.grey[200],
-              ),
+              Divider(height: 1, indent: 48, color: Colors.grey[200]),
           ],
         ],
       ),
@@ -726,10 +711,7 @@ class _LogoutCard extends StatelessWidget {
   final bool isLoading;
   final VoidCallback onTap;
 
-  const _LogoutCard({
-    required this.isLoading,
-    required this.onTap,
-  });
+  const _LogoutCard({required this.isLoading, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -910,7 +892,8 @@ class _EditProfileSheetContentState extends State<_EditProfileSheetContent> {
                             Navigator.of(context).pop(true);
                           } else {
                             setState(() {
-                              _localError = profileProvider.errorMessage ??
+                              _localError =
+                                  profileProvider.errorMessage ??
                                   'Gagal memperbarui profil.';
                             });
                           }
