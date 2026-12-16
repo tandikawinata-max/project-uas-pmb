@@ -71,7 +71,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (widget.onLoginSuccess != null) {
         widget.onLoginSuccess!();
       } else {
-        Navigator.of(context).pushReplacementNamed('/home');
+        Navigator.of(context).pushReplacementNamed('/home-feed');
       }
     }
   }
@@ -101,7 +101,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             height: 76,
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
-                                colors: [primary, primary.withValues(alpha: 0.78)],
+                                colors: [
+                                  primary,
+                                  primary.withValues(alpha: 0.78),
+                                ],
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                               ),
@@ -155,7 +158,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                   primaryColor: primary,
                                   onTap: auth.isLoading
                                       ? null
-                                      : () => setState(() => _selectedRole = 'Pelapor'),
+                                      : () => setState(
+                                          () => _selectedRole = 'Pelapor',
+                                        ),
                                 ),
                               ),
                               Expanded(
@@ -166,7 +171,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                   primaryColor: primary,
                                   onTap: auth.isLoading
                                       ? null
-                                      : () => setState(() => _selectedRole = 'Petugas'),
+                                      : () => setState(
+                                          () => _selectedRole = 'Petugas',
+                                        ),
                                 ),
                               ),
                             ],
@@ -219,7 +226,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           enabled: !auth.isLoading,
                           obscureText: _obscurePassword,
                           textInputAction: TextInputAction.done,
-                          onFieldSubmitted: (_) => auth.isLoading ? null : _handleSubmit(),
+                          onFieldSubmitted: (_) =>
+                              auth.isLoading ? null : _handleSubmit(),
                           decoration: InputDecoration(
                             labelText: 'Kata Sandi',
                             hintText: 'Minimal 6 karakter',
@@ -227,7 +235,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             suffixIcon: IconButton(
                               onPressed: auth.isLoading
                                   ? null
-                                  : () => setState(() => _obscurePassword = !_obscurePassword),
+                                  : () => setState(
+                                      () =>
+                                          _obscurePassword = !_obscurePassword,
+                                    ),
                               icon: Icon(
                                 _obscurePassword
                                     ? Icons.visibility_outlined
@@ -256,7 +267,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                       if (widget.onNavigateToRegister != null) {
                                         widget.onNavigateToRegister!();
                                       } else {
-                                        Navigator.of(context).pushNamed('/register');
+                                        Navigator.of(
+                                          context,
+                                        ).pushNamed('/register');
                                       }
                                     },
                               child: Text(
@@ -312,11 +325,7 @@ class _RolePill extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              icon,
-              size: 18,
-              color: selected ? Colors.white : primaryColor,
-            ),
+            Icon(icon, size: 18, color: selected ? Colors.white : primaryColor),
             const SizedBox(width: 6),
             Text(
               label,
