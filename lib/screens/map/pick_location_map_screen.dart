@@ -110,6 +110,12 @@ class _PickLocationMapScreenState extends State<PickLocationMapScreen> {
     }
   }
 
+  void _zoomBy(double delta) {
+    if (!_isMapReady) return;
+    final nextZoom = (_mapController.camera.zoom + delta).clamp(4.0, 19.0);
+    _mapController.move(_selectedPoint, nextZoom);
+  }
+
   void _confirmSelection() {
     Navigator.of(context).pop(<String, double>{
       'latitude': _selectedPoint.latitude,
@@ -208,7 +214,7 @@ class _PickLocationMapScreenState extends State<PickLocationMapScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Geser atau ketuk peta untuk menaruh pin pada titik kerusakan jalan.',
+                      'Ketuk titik di peta atau geser peta untuk memasang pin tepat di lokasi jalan rusak.',
                       style: textTheme.bodySmall?.copyWith(
                         color: AppColors.textPrimary,
                         fontWeight: FontWeight.w500,
@@ -220,26 +226,49 @@ class _PickLocationMapScreenState extends State<PickLocationMapScreen> {
             ),
           ),
 
-          // Tombol fokus ke GPS perangkat
+          // Tombol zoom (+/-) & fokus ke GPS perangkat
           Positioned(
             right: 12,
             bottom: 168,
-            child: FloatingActionButton.small(
-              heroTag: 'pick_location_gps_fab',
-              tooltip: 'Pusatkan ke GPS Saya',
-              backgroundColor: AppColors.surface,
-              foregroundColor: AppColors.primary,
-              onPressed: mapProvider.isLocating ? null : _moveToCurrentGps,
-              child: mapProvider.isLocating
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.primary,
-                      ),
-                    )
-                  : const Icon(Icons.my_location_rounded),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FloatingActionButton.small(
+                  heroTag: 'pick_location_zoom_in_fab',
+                  tooltip: 'Perbesar Peta',
+                  backgroundColor: AppColors.surface,
+                  foregroundColor: AppColors.primary,
+                  onPressed: () => _zoomBy(1.0),
+                  child: const Icon(Icons.add_rounded),
+                ),
+                const SizedBox(height: 8),
+                FloatingActionButton.small(
+                  heroTag: 'pick_location_zoom_out_fab',
+                  tooltip: 'Perkecil Peta',
+                  backgroundColor: AppColors.surface,
+                  foregroundColor: AppColors.primary,
+                  onPressed: () => _zoomBy(-1.0),
+                  child: const Icon(Icons.remove_rounded),
+                ),
+                const SizedBox(height: 8),
+                FloatingActionButton.small(
+                  heroTag: 'pick_location_gps_fab',
+                  tooltip: 'Pusatkan ke GPS Saya',
+                  backgroundColor: AppColors.surface,
+                  foregroundColor: AppColors.primary,
+                  onPressed: mapProvider.isLocating ? null : _moveToCurrentGps,
+                  child: mapProvider.isLocating
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.primary,
+                          ),
+                        )
+                      : const Icon(Icons.my_location_rounded),
+                ),
+              ],
             ),
           ),
 
