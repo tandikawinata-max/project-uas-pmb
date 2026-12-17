@@ -196,10 +196,10 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           if (isPetugas) ...[
             const SizedBox(height: 12),
             _buildPetugasSummaryCard(context, feedProvider),
+            const SizedBox(height: 12),
+            _buildSpatialMenuBar(context),
           ],
           const SizedBox(height: 12),
-          _buildSpatialMenuBar(context),
-          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
