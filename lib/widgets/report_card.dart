@@ -9,11 +9,13 @@ import 'status_badge.dart';
 class ReportCard extends StatelessWidget {
   final Report report;
   final VoidCallback? onTap;
+  final String? distanceLabel;
 
   const ReportCard({
     super.key,
     required this.report,
     this.onTap,
+    this.distanceLabel,
   });
 
   String _categoryLabel(String category) {
@@ -158,12 +160,49 @@ class ReportCard extends StatelessWidget {
                     color: AppColors.textMuted,
                   ),
                   const SizedBox(width: 4),
-                  Text(
-                    _formatTimestamp(report.createdAt),
-                    style: textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
+                  Expanded(
+                    child: Text(
+                      _formatTimestamp(report.createdAt),
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  if (distanceLabel != null && distanceLabel!.trim().isNotEmpty)
+                    Container(
+                      margin: const EdgeInsets.only(left: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: AppColors.primary.withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.near_me_rounded,
+                            size: 12,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            distanceLabel!.trim(),
+                            style: textTheme.bodySmall?.copyWith(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
               const SizedBox(height: 10),
