@@ -19,7 +19,7 @@ Seluruh 15 task dibagi secara **vertikal (UI Screen + Provider + Repository)** u
 
 ### T01 — Setup Proyek Flutter, Supabase, Docs & `AboutTeamScreen`
 - **Penanggung Jawab:** Tandika
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **File/Folder Utama:** `pubspec.yaml`, `.env.example`, `.gitignore`, `supabase/schema.sql`, `lib/main.dart`, `lib/app.dart`, `lib/core/app_colors.dart`, `lib/core/app_theme.dart`, `lib/models/`, `lib/widgets/app_state_widget.dart`, `lib/widgets/status_badge.dart`, `lib/widgets/primary_button.dart`, `lib/screens/profile/about_team_screen.dart`
 - **Acceptance Criteria:**
   - Proyek Flutter terinisialisasi dengan 10 package resmi, `.env` masuk `.gitignore`, dan `supabase/schema.sql` memuat tabel + RLS + bucket `report-images`.
@@ -28,7 +28,7 @@ Seluruh 15 task dibagi secara **vertikal (UI Screen + Provider + Repository)** u
 
 ### T02 — Edge Function Gemini Vision (`analyze-road`) & `CvScanScreen`
 - **Penanggung Jawab:** Tandika
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **File/Folder Utama:** `supabase/functions/analyze-road/index.ts`, `lib/repositories/road_vision_repository.dart`, `lib/providers/cv_scan_provider.dart`, `lib/screens/report/cv_scan_screen.dart`
 - **Acceptance Criteria:**
   - Edge Function `analyze-road` membaca `GEMINI_API_KEY` dari Supabase Secrets (tanpa hardcode) dan mengembalikan `category`, `severity`, dan `summary`.
@@ -37,7 +37,7 @@ Seluruh 15 task dibagi secara **vertikal (UI Screen + Provider + Repository)** u
 
 ### T03 — Form Pelaporan, GPS & Integrasi Draft pada `CreateReportFormScreen`
 - **Penanggung Jawab:** Tandika
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **File/Folder Utama:** `lib/repositories/location_repository.dart`, `lib/repositories/report_repository.dart`, `lib/providers/report_form_provider.dart`, `lib/screens/report/create_report_form_screen.dart`
 - **Acceptance Criteria:**
   - Menerima hasil awal CV (atau kosong bila manual) dan menyediakan opsi koreksi manual untuk 3 kategori terkunci, severity (`Ringan`/`Sedang`/`Bahaya`), judul, dan deskripsi.
