@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_colors.dart';
@@ -233,7 +235,9 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
               report: report,
               isPetugas: provider.isPetugas,
               isCalculatingDistance: provider.isCalculatingDistance,
+              petugasCoordinates: provider.petugasCoordinates,
               formattedDistance: provider.formattedDistanceFromPetugas,
+              estimatedTravelTime: provider.formattedEstimatedTravelTime,
               distanceErrorMessage: provider.distanceErrorMessage,
               distanceFailureType: provider.distanceFailureType,
               onRetryDistance: () => provider.computePetugasDistance(),
@@ -403,7 +407,9 @@ class _LocationSection extends StatelessWidget {
   final Report report;
   final bool isPetugas;
   final bool isCalculatingDistance;
+  final LocationCoordinates? petugasCoordinates;
   final String? formattedDistance;
+  final String? estimatedTravelTime;
   final String? distanceErrorMessage;
   final LocationFailureType? distanceFailureType;
   final VoidCallback? onRetryDistance;
@@ -413,7 +419,9 @@ class _LocationSection extends StatelessWidget {
     required this.report,
     this.isPetugas = false,
     this.isCalculatingDistance = false,
+    this.petugasCoordinates,
     this.formattedDistance,
+    this.estimatedTravelTime,
     this.distanceErrorMessage,
     this.distanceFailureType,
     this.onRetryDistance,
@@ -531,45 +539,79 @@ class _LocationSection extends StatelessWidget {
     }
 
     if (formattedDistance != null) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.primary.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
-        ),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.near_me_rounded,
-              size: 18,
-              color: AppColors.primary,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Jarak dari lokasi Anda: $formattedDistance',
-                style: textTheme.bodyMedium?.copyWith(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w700,
-                ),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: AppColors.primary.withValues(alpha: 0.25),
               ),
             ),
-            if (onRetryDistance != null)
-              IconButton(
-                tooltip: 'Hitung ulang jarak',
-                onPressed: onRetryDistance,
-                icon: const Icon(
-                  Icons.refresh_rounded,
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.near_me_rounded,
                   size: 18,
                   color: AppColors.primary,
                 ),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-              ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Jarak dari lokasi Anda: $formattedDistance',
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (estimatedTravelTime != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          'Estimasi waktu tempuh: $estimatedTravelTime',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: AppColors.textSecondary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (onRetryDistance != null)
+                  IconButton(
+                    tooltip: 'Perbarui lokasi & hitung ulang jarak',
+                    onPressed: onRetryDistance,
+                    icon: const Icon(
+                      Icons.refresh_rounded,
+                      size: 18,
+                      color: AppColors.primary,
+                    ),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 30,
+                      minHeight: 30,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (petugasCoordinates != null) ...[
+            const SizedBox(height: 10),
+            _PetugasRouteMiniMap(
+              petugasCoordinates: petugasCoordinates!,
+              reportCoordinates: LatLng(report.latitude, report.longitude),
+              formattedDistance: formattedDistance!,
+              estimatedTravelTime: estimatedTravelTime,
+            ),
           ],
-        ),
+        ],
       );
     }
 
@@ -653,6 +695,329 @@ class _LocationSection extends StatelessWidget {
     }
 
     return const SizedBox.shrink();
+  }
+}
+
+class _PetugasRouteMiniMap extends StatefulWidget {
+  final LocationCoordinates petugasCoordinates;
+  final LatLng reportCoordinates;
+  final String formattedDistance;
+  final String? estimatedTravelTime;
+
+  const _PetugasRouteMiniMap({
+    required this.petugasCoordinates,
+    required this.reportCoordinates,
+    required this.formattedDistance,
+    required this.estimatedTravelTime,
+  });
+
+  @override
+  State<_PetugasRouteMiniMap> createState() => _PetugasRouteMiniMapState();
+}
+
+class _PetugasRouteMiniMapState extends State<_PetugasRouteMiniMap> {
+  static const String _osmTileUrl =
+      'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  static const String _userAgentPackage = 'com.undiksha.cekjalan';
+
+  final MapController _mapController = MapController();
+  bool _isMapReady = false;
+
+  LatLng get _petugasPoint => LatLng(
+        widget.petugasCoordinates.latitude,
+        widget.petugasCoordinates.longitude,
+      );
+
+  @override
+  void didUpdateWidget(covariant _PetugasRouteMiniMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final coordsChanged =
+        oldWidget.petugasCoordinates.latitude !=
+                widget.petugasCoordinates.latitude ||
+            oldWidget.petugasCoordinates.longitude !=
+                widget.petugasCoordinates.longitude ||
+            oldWidget.reportCoordinates != widget.reportCoordinates;
+    if (coordsChanged && _isMapReady) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _fitRouteBounds();
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _mapController.dispose();
+    super.dispose();
+  }
+
+  void _fitRouteBounds() {
+    if (!_isMapReady || !mounted) return;
+
+    final start = _petugasPoint;
+    final end = widget.reportCoordinates;
+    final isSamePoint =
+        (start.latitude - end.latitude).abs() < 0.0001 &&
+            (start.longitude - end.longitude).abs() < 0.0001;
+
+    if (isSamePoint) {
+      _mapController.move(end, 16.0);
+      return;
+    }
+
+    _mapController.fitCamera(
+      CameraFit.coordinates(
+        coordinates: [start, end],
+        padding: const EdgeInsets.fromLTRB(48, 64, 48, 56),
+        maxZoom: 16.5,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final petugasPoint = _petugasPoint;
+    final reportPoint = widget.reportCoordinates;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+      child: Container(
+        height: 230,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Stack(
+          children: [
+            FlutterMap(
+              mapController: _mapController,
+              options: MapOptions(
+                initialCenter: reportPoint,
+                initialZoom: 13.5,
+                minZoom: 4,
+                maxZoom: 18,
+                onMapReady: () {
+                  _isMapReady = true;
+                  _fitRouteBounds();
+                },
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate: _osmTileUrl,
+                  userAgentPackageName: _userAgentPackage,
+                  maxNativeZoom: 19,
+                ),
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: [petugasPoint, reportPoint],
+                      color: AppColors.statusDiproses,
+                      strokeWidth: 4.0,
+                      pattern: const StrokePattern.dotted(spacingFactor: 1.9),
+                    ),
+                  ],
+                ),
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: petugasPoint,
+                      width: 110,
+                      height: 52,
+                      alignment: Alignment.center,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.statusDiproses,
+                              borderRadius: BorderRadius.circular(6),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppColors.textPrimary
+                                      .withValues(alpha: 0.2),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 1),
+                                ),
+                              ],
+                            ),
+                            child: Text(
+                              'Posisi Anda',
+                              style: textTheme.bodySmall?.copyWith(
+                                fontSize: 10,
+                                color: AppColors.textOnPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Container(
+                            width: 18,
+                            height: 18,
+                            decoration: BoxDecoration(
+                              color: AppColors.statusDiproses,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: AppColors.surface,
+                                width: 3,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppColors.textPrimary
+                                      .withValues(alpha: 0.25),
+                                  blurRadius: 4,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Marker(
+                      point: reportPoint,
+                      width: 110,
+                      height: 56,
+                      alignment: Alignment.topCenter,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.severityBahaya,
+                              borderRadius: BorderRadius.circular(6),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppColors.textPrimary
+                                      .withValues(alpha: 0.2),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 1),
+                                ),
+                              ],
+                            ),
+                            child: Text(
+                              'Lokasi Laporan',
+                              style: textTheme.bodySmall?.copyWith(
+                                fontSize: 10,
+                                color: AppColors.textOnPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const Icon(
+                            Icons.location_on_rounded,
+                            size: 32,
+                            color: AppColors.severityBahaya,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                SimpleAttributionLayer.singleLink(
+                  text: '© OpenStreetMap',
+                  backgroundColor: AppColors.surface.withValues(alpha: 0.85),
+                  foregroundColor: AppColors.textSecondary,
+                  textStyle: textTheme.bodySmall?.copyWith(
+                    fontSize: 9,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+
+            // Callout estimasi jarak & waktu tempuh di pojok kiri atas peta
+            Positioned(
+              top: 10,
+              left: 10,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.surface.withValues(alpha: 0.95),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.border),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.textPrimary.withValues(alpha: 0.1),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.directions_rounded,
+                      size: 18,
+                      color: AppColors.statusDiproses,
+                    ),
+                    const SizedBox(width: 7),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          widget.formattedDistance,
+                          style: textTheme.titleMedium?.copyWith(
+                            fontSize: 13,
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        if (widget.estimatedTravelTime != null)
+                          Text(
+                            widget.estimatedTravelTime!,
+                            style: textTheme.bodySmall?.copyWith(
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // Tombol pusatkan ulang dua titik rute
+            Positioned(
+              top: 10,
+              right: 10,
+              child: Material(
+                color: AppColors.surface.withValues(alpha: 0.95),
+                borderRadius: BorderRadius.circular(8),
+                elevation: 2,
+                child: InkWell(
+                  onTap: _fitRouteBounds,
+                  borderRadius: BorderRadius.circular(8),
+                  child: const Padding(
+                    padding: EdgeInsets.all(7),
+                    child: Icon(
+                      Icons.fit_screen_rounded,
+                      size: 18,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
