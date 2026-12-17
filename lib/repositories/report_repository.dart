@@ -147,18 +147,39 @@ class ReportRepository {
         );
       }
 
-      var request = _client
-          .from('reports')
-          .select()
-          .eq('user_id', effectiveUserId);
-
-      final trimmedStatus = status?.trim();
-      if (trimmedStatus != null && trimmedStatus.isNotEmpty) {
-        request = request.eq('status', trimmedStatus);
+      List<dynamic> response;
+      try {
+        response = await _queryMyReportsByColumn(
+          columnName: 'user_id',
+          userId: effectiveUserId,
+          status: status,
+        );
+        if (response.isEmpty) {
+          try {
+            final fallbackResponse = await _queryMyReportsByColumn(
+              columnName: 'reporter_id',
+              userId: effectiveUserId,
+              status: status,
+            );
+            if (fallbackResponse.isNotEmpty) {
+              response = fallbackResponse;
+            }
+          } on PostgrestException {
+            // Abaikan bila skema hanya memakai kolom `user_id`.
+          }
+        }
+      } on PostgrestException catch (error) {
+        if (!error.message.toLowerCase().contains('user_id')) {
+          rethrow;
+        }
+        response = await _queryMyReportsByColumn(
+          columnName: 'reporter_id',
+          userId: effectiveUserId,
+          status: status,
+        );
       }
 
-      final response = await request.order('created_at', ascending: false);
-      return (response as List<dynamic>).map((item) {
+      return response.map((item) {
         final raw = Map<String, dynamic>.from(item as Map);
         final normalized = <String, dynamic>{
           ...raw,
@@ -177,6 +198,22 @@ class ReportRepository {
         'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.',
       );
     }
+  }
+
+  Future<List<dynamic>> _queryMyReportsByColumn({
+    required String columnName,
+    required String userId,
+    String? status,
+  }) async {
+    var request = _client.from('reports').select().eq(columnName, userId);
+
+    final trimmedStatus = status?.trim();
+    if (trimmedStatus != null && trimmedStatus.isNotEmpty) {
+      request = request.eq('status', trimmedStatus);
+    }
+
+    final response = await request.order('created_at', ascending: false);
+    return response as List<dynamic>;
   }
 
   /// Mengambil detail satu laporan berdasarkan [reportId] dari tabel `reports`.

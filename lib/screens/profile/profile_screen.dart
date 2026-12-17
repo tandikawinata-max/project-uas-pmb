@@ -27,6 +27,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
+  String _statValue(ProfileProvider profileProvider, int count) {
+    if (!profileProvider.hasLoadedStats && profileProvider.isLoadingStats) {
+      return '...';
+    }
+    return '$count';
+  }
+
   bool _isPetugasRole(String role) {
     return role.trim().toLowerCase() == 'petugas';
   }
@@ -302,63 +309,81 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 12),
                 if (isPetugas)
-                  const Row(
+                  Row(
                     children: [
                       Expanded(
                         child: _StatCard(
-                          icon: Icons.build_outlined,
-                          iconColor: AppColors.primary,
-                          value: '42',
-                          label: 'Penanganan',
+                          icon: Icons.hourglass_top_rounded,
+                          iconColor: AppColors.statusMenunggu,
+                          value: _statValue(
+                            profileProvider,
+                            profileProvider.petugasMenungguCount,
+                          ),
+                          label: 'Menunggu',
                         ),
                       ),
-                      SizedBox(width: 10),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _StatCard(
+                          icon: Icons.build_outlined,
+                          iconColor: AppColors.statusDiproses,
+                          value: _statValue(
+                            profileProvider,
+                            profileProvider.petugasDiprosesCount,
+                          ),
+                          label: 'Diproses',
+                        ),
+                      ),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: _StatCard(
                           icon: Icons.check_circle,
-                          iconColor: Color(0xFF16A34A),
-                          value: '38',
+                          iconColor: AppColors.statusSelesai,
+                          value: _statValue(
+                            profileProvider,
+                            profileProvider.petugasSelesaiCount,
+                          ),
                           label: 'Selesai',
-                        ),
-                      ),
-                      SizedBox(width: 10),
-                      Expanded(
-                        child: _StatCard(
-                          icon: Icons.timer_outlined,
-                          iconColor: Color(0xFF0284C7),
-                          value: '4',
-                          label: 'Dalam Proses',
                         ),
                       ),
                     ],
                   )
                 else
-                  const Row(
+                  Row(
                     children: [
                       Expanded(
                         child: _StatCard(
                           icon: Icons.edit_note_outlined,
-                          iconColor: Color(0xFF2563EB),
-                          value: '24',
+                          iconColor: AppColors.statusDiproses,
+                          value: _statValue(
+                            profileProvider,
+                            profileProvider.pelaporTotalReports,
+                          ),
                           label: 'Laporan',
                         ),
                       ),
-                      SizedBox(width: 10),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: _StatCard(
                           icon: Icons.check_circle,
-                          iconColor: Color(0xFF16A34A),
-                          value: '18',
+                          iconColor: AppColors.statusSelesai,
+                          value: _statValue(
+                            profileProvider,
+                            profileProvider.pelaporDoneReports,
+                          ),
                           label: 'Selesai',
                         ),
                       ),
-                      SizedBox(width: 10),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: _StatCard(
-                          icon: Icons.star,
-                          iconColor: Color(0xFF0284C7),
-                          value: '1.250',
-                          label: 'Poin',
+                          icon: Icons.drafts_outlined,
+                          iconColor: AppColors.primary,
+                          value: _statValue(
+                            profileProvider,
+                            profileProvider.pelaporDraftCount,
+                          ),
+                          label: 'Draf',
                         ),
                       ),
                     ],
