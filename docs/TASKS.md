@@ -19,7 +19,7 @@ Seluruh 15 task dibagi secara **vertikal (UI Screen + Provider + Repository)** u
 
 ### T01 — Setup Proyek Flutter, Supabase, Docs & `AboutTeamScreen`
 - **Penanggung Jawab:** Tandika
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **File/Folder Utama:** `pubspec.yaml`, `.env.example`, `.gitignore`, `supabase/schema.sql`, `lib/main.dart`, `lib/app.dart`, `lib/core/app_colors.dart`, `lib/core/app_theme.dart`, `lib/models/`, `lib/widgets/app_state_widget.dart`, `lib/widgets/status_badge.dart`, `lib/widgets/primary_button.dart`, `lib/screens/profile/about_team_screen.dart`
 - **Acceptance Criteria:**
   - Proyek Flutter terinisialisasi dengan 10 package resmi, `.env` masuk `.gitignore`, dan `supabase/schema.sql` memuat tabel + RLS + bucket `report-images`.
