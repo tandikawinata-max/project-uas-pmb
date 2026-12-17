@@ -10,6 +10,8 @@ import '../models/offline_draft.dart';
 import '../models/report.dart';
 import '../models/report_followup.dart';
 
+typedef _JsonMap = Map<String, dynamic>;
+
 /// Repository untuk operasi laporan (`reports`) dan tindak lanjut (`report_followups`).
 class ReportRepository {
   final SupabaseClient? client;
@@ -57,9 +59,7 @@ class ReportRepository {
       final response = await request.order('created_at', ascending: false);
       return (response as List<dynamic>)
           .map(
-            (item) => Report.fromJson(
-              Map<String, dynamic>.from(item as Map),
-            ),
+            (item) => Report.fromJson(Map<String, dynamic>.from(item as Map)),
           )
           .toList();
     } on PostgrestException {
@@ -77,10 +77,7 @@ class ReportRepository {
   }
 
   /// Mengambil daftar laporan khusus milik pengguna yang sedang login (`user_id`).
-  Future<List<Report>> fetchMyReports({
-    String? userId,
-    String? status,
-  }) async {
+  Future<List<Report>> fetchMyReports({String? userId, String? status}) async {
     try {
       final effectiveUserId = (userId != null && userId.trim().isNotEmpty)
           ? userId.trim()
@@ -105,9 +102,7 @@ class ReportRepository {
       final response = await request.order('created_at', ascending: false);
       return (response as List<dynamic>)
           .map(
-            (item) => Report.fromJson(
-              Map<String, dynamic>.from(item as Map),
-            ),
+            (item) => Report.fromJson(Map<String, dynamic>.from(item as Map)),
           )
           .toList();
     } on PostgrestException {
@@ -169,7 +164,8 @@ class ReportRepository {
           'petugas_id': raw['officer_id'] ?? raw['petugas_id'] ?? '',
           'previous_status':
               raw['previous_status'] ?? raw['status_before'] ?? '',
-          'new_status': raw['status_after'] ??
+          'new_status':
+              raw['status_after'] ??
               raw['new_status'] ??
               raw['status_to'] ??
               'Diproses',
@@ -292,9 +288,9 @@ class ReportRepository {
     try {
       await _client.from('report_followups').insert(payload);
     } on PostgrestException catch (error) {
-      final mentionsProofColumn = error.message
-          .toLowerCase()
-          .contains('proof_image_url');
+      final mentionsProofColumn = error.message.toLowerCase().contains(
+        'proof_image_url',
+      );
       if (payload.containsKey('proof_image_url') && mentionsProofColumn) {
         final fallbackPayload = Map<String, dynamic>.from(payload)
           ..remove('proof_image_url');
@@ -362,13 +358,12 @@ class ReportRepository {
     final storagePath =
         'proofs/${reportId}_${DateTime.now().millisecondsSinceEpoch}$fileExt';
 
-    await _client.storage.from(AppConstants.reportImagesBucket).upload(
+    await _client.storage
+        .from(AppConstants.reportImagesBucket)
+        .upload(
           storagePath,
           file,
-          fileOptions: FileOptions(
-            contentType: contentType,
-            upsert: false,
-          ),
+          fileOptions: FileOptions(contentType: contentType, upsert: false),
         );
 
     return _client.storage
@@ -415,8 +410,7 @@ class ReportRepository {
         'image_url': imageUrl,
         'latitude': draft.latitude,
         'longitude': draft.longitude,
-        if (draft.addressLabel != null &&
-            draft.addressLabel!.trim().isNotEmpty)
+        if (draft.addressLabel != null && draft.addressLabel!.trim().isNotEmpty)
           'address_label': draft.addressLabel!.trim(),
         if (draft.cvSuggestedCategory != null &&
             draft.cvSuggestedCategory!.trim().isNotEmpty)
@@ -457,10 +451,7 @@ class ReportRepository {
     }
   }
 
-  Future<File> _compressImage(
-    File sourceFile, {
-    required String prefix,
-  }) async {
+  Future<File> _compressImage(File sourceFile, {required String prefix}) async {
     final helperFile = await ImageCompressor.compress(sourceFile);
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     final targetPath = p.join(
@@ -518,13 +509,12 @@ class ReportRepository {
     final storagePath =
         '$folder/${keyPrefix}_${DateTime.now().millisecondsSinceEpoch}$fileExt';
 
-    await _client.storage.from(AppConstants.reportImagesBucket).upload(
+    await _client.storage
+        .from(AppConstants.reportImagesBucket)
+        .upload(
           storagePath,
           file,
-          fileOptions: FileOptions(
-            contentType: contentType,
-            upsert: false,
-          ),
+          fileOptions: FileOptions(contentType: contentType, upsert: false),
         );
 
     return _client.storage
@@ -532,7 +522,7 @@ class ReportRepository {
         .getPublicUrl(storagePath);
   }
 
-  Future> _insertReportRecord(
+  Future<_JsonMap> _insertReportRecord(
     Map<String, dynamic> initialPayload,
   ) async {
     var payload = Map<String, dynamic>.from(initialPayload);
@@ -544,8 +534,11 @@ class ReportRepository {
 
     for (var attempt = 0; attempt < 5; attempt++) {
       try {
-        final inserted =
-            await _client.from('reports').insert(payload).select().single();
+        final inserted = await _client
+            .from('reports')
+            .insert(payload)
+            .select()
+            .single();
         return Map<String, dynamic>.from(inserted);
       } on PostgrestException catch (error) {
         final msg = error.message.toLowerCase();
@@ -571,8 +564,11 @@ class ReportRepository {
       }
     }
 
-    final inserted =
-        await _client.from('reports').insert(payload).select().single();
+    final inserted = await _client
+        .from('reports')
+        .insert(payload)
+        .select()
+        .single();
     return Map<String, dynamic>.from(inserted);
   }
 }
