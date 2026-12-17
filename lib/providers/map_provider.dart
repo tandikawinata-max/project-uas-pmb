@@ -287,10 +287,10 @@ class MapProvider extends ChangeNotifier {
       return '${meters.round()} m';
     }
     final km = meters / 1000;
-    if (km < 10) {
-      return '${km.toStringAsFixed(1)} km';
+    if (km >= 10 || (km * 10).round() % 10 == 0) {
+      return '${km.toStringAsFixed(0)} km';
     }
-    return '${km.round()} km';
+    return '${km.toStringAsFixed(1)} km';
   }
 
   // ==================== AREA SUMMARY (T12) ====================
