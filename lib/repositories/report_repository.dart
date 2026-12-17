@@ -86,6 +86,20 @@ class ReportRepository {
     return fetchReports();
   }
 
+  /// Mengambil seluruh daftar laporan untuk kebutuhan peta radar (`MapRadarScreen`)
+  /// dan fitur spasial lainnya tanpa mengubah perilaku method eksisting.
+  Future<List<Report>> fetchMapReports({
+    String? category,
+    String? status,
+    String? severity,
+  }) {
+    return fetchReports(
+      category: category,
+      status: status,
+      severity: severity,
+    );
+  }
+
   /// Mengambil daftar laporan khusus milik pengguna yang sedang login (`user_id`).
   Future<List<Report>> fetchMyReports({String? userId, String? status}) async {
     try {
