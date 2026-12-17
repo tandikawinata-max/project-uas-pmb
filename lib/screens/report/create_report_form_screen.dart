@@ -16,6 +16,7 @@ import '../../repositories/location_repository.dart';
 import '../../widgets/app_state_widget.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/status_badge.dart';
+import '../map/pick_location_map_screen.dart';
 
 /// Halaman formulir pembuatan laporan kerusakan infrastruktur jalan.
 /// Mendukung pre-fill hasil Computer Vision, koreksi manual kategori/keparahan,
@@ -782,28 +783,28 @@ class _LocationSectionCard extends StatelessWidget {
   });
 
   Future<void> _openManualMapPicker(BuildContext context) async {
-    final result = await Navigator.pushNamed(
-      context,
-      '/pick-location-map',
-      arguments: <String, dynamic>{
-        if (provider.hasLocation) 'latitude': provider.latitude,
-        if (provider.hasLocation) 'longitude': provider.longitude,
-      },
+    final result = await Navigator.of(context).push<Map<String, double>>(
+      MaterialPageRoute<Map<String, double>>(
+        builder: (_) => PickLocationMapScreen(
+          initialLatitude: provider.hasLocation ? provider.latitude : null,
+          initialLongitude: provider.hasLocation ? provider.longitude : null,
+        ),
+      ),
     );
-    if (!context.mounted || result is! Map) return;
+    if (!context.mounted || result == null) return;
 
-    final rawLat = result['latitude'];
-    final rawLng = result['longitude'];
-    if (rawLat is num && rawLng is num) {
+    final double? lat = result['latitude'];
+    final double? lng = result['longitude'];
+    if (lat != null && lng != null) {
       provider.setManualLocation(
-        latitude: rawLat.toDouble(),
-        longitude: rawLng.toDouble(),
+        latitude: lat,
+        longitude: lng,
       );
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
           const SnackBar(
-            content: Text('Titik koordinat manual dari peta berhasil dipilih.'),
+            content: Text('Koordinat Pin Manual di Peta berhasil diterapkan.'),
           ),
         );
     }
@@ -826,7 +827,9 @@ class _LocationSectionCard extends StatelessWidget {
               children: [
                 Icon(
                   provider.hasLocation
-                      ? Icons.gps_fixed_rounded
+                      ? (provider.isManualLocation
+                          ? Icons.pin_drop_rounded
+                          : Icons.gps_fixed_rounded)
                       : Icons.gps_not_fixed_rounded,
                   color: provider.hasLocation
                       ? AppColors.statusSelesai
@@ -853,7 +856,7 @@ class _LocationSectionCard extends StatelessWidget {
                       ),
                     ),
                     child: Text(
-                      'Terkunci',
+                      provider.isManualLocation ? 'Pin Manual' : 'GPS Terkunci',
                       style: textTheme.bodySmall?.copyWith(
                         color: AppColors.statusSelesai,
                         fontWeight: FontWeight.w700,
@@ -878,7 +881,9 @@ class _LocationSectionCard extends StatelessWidget {
                     ),
                     SizedBox(width: 10),
                     Expanded(
-                      child: Text('Mengambil koordinat GPS perangkat...'),
+                      child: Text(
+                        'Mengambil koordinat GPS perangkat... Anda juga tetap bisa memilih titik manual di peta.',
+                      ),
                     ),
                   ],
                 ),
@@ -889,11 +894,55 @@ class _LocationSectionCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: AppColors.background,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(
+                    color: provider.isManualLocation
+                        ? AppColors.primary.withValues(alpha: 0.4)
+                        : AppColors.border,
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: (provider.isManualLocation
+                                ? AppColors.primary
+                                : AppColors.statusSelesai)
+                            .withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            provider.isManualLocation
+                                ? Icons.pin_drop_rounded
+                                : Icons.my_location_rounded,
+                            size: 14,
+                            color: provider.isManualLocation
+                                ? AppColors.primary
+                                : AppColors.statusSelesai,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            provider.isManualLocation
+                                ? 'Sumber: Pin Manual di Peta'
+                                : 'Sumber: Lokasi Sekarang (GPS)',
+                            style: textTheme.bodySmall?.copyWith(
+                              color: provider.isManualLocation
+                                  ? AppColors.primary
+                                  : AppColors.statusSelesai,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     Text(
                       'Latitude: ${provider.latitude!.toStringAsFixed(6)}',
                       style: textTheme.bodyMedium?.copyWith(
@@ -909,16 +958,8 @@ class _LocationSectionCard extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    if (provider.isManualLocation) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        'Sumber: Pin manual di peta',
-                        style: textTheme.bodySmall?.copyWith(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ] else if (provider.gpsAccuracyMeters != null) ...[
+                    if (!provider.isManualLocation &&
+                        provider.gpsAccuracyMeters != null) ...[
                       const SizedBox(height: 4),
                       Text(
                         'Akurasi estimasi: ±${provider.gpsAccuracyMeters!.round()} meter',
@@ -941,7 +982,7 @@ class _LocationSectionCard extends StatelessWidget {
                   ),
                 ),
                 child: Text(
-                  provider.locationErrorMessage!,
+                  '${provider.locationErrorMessage!} Anda tetap dapat memilih titik lokasi secara manual melalui peta di bawah.',
                   style: textTheme.bodySmall?.copyWith(
                     color: AppColors.severityBahaya,
                     fontWeight: FontWeight.w600,
@@ -950,43 +991,46 @@ class _LocationSectionCard extends StatelessWidget {
               ),
             ] else ...[
               Text(
-                'Koordinat GPS belum terkunci. Ambil lokasi otomatis atau pasang pin manual di peta.',
+                'Koordinat belum terkunci. Gunakan GPS perangkat atau pasang pin secara manual pada peta.',
                 style: textTheme.bodySmall?.copyWith(
                   color: AppColors.textSecondary,
                 ),
               ),
             ],
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: provider.isFetchingLocation || provider.isBusy
-                        ? null
-                        : provider.fetchCurrentLocation,
-                    icon: const Icon(Icons.my_location_rounded, size: 18),
-                    label: Text(
-                      provider.hasLocation
-                          ? 'Perbarui GPS'
-                          : 'Ambil GPS',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: provider.isBusy
-                        ? null
-                        : () => _openManualMapPicker(context),
-                    icon: const Icon(Icons.add_location_alt_outlined, size: 18),
-                    label: Text(
-                      provider.isManualLocation
-                          ? 'Ubah Pin Peta'
-                          : 'Pilih di Peta',
-                    ),
-                  ),
-                ),
-              ],
+            const SizedBox(height: 14),
+            Text(
+              'Pilih Metode Penentuan Lokasi:',
+              style: textTheme.bodySmall?.copyWith(
+                color: AppColors.textSecondary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: provider.isFetchingLocation || provider.isBusy
+                  ? null
+                  : provider.fetchCurrentLocation,
+              icon: const Icon(Icons.my_location_rounded, size: 18),
+              label: Text(
+                provider.hasLocation && !provider.isManualLocation
+                    ? 'Perbarui Lokasi Sekarang (GPS)'
+                    : 'Gunakan Lokasi Sekarang (GPS)',
+              ),
+            ),
+            const SizedBox(height: 10),
+            ElevatedButton.icon(
+              onPressed:
+                  provider.isBusy ? null : () => _openManualMapPicker(context),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.textOnPrimary,
+              ),
+              icon: const Icon(Icons.add_location_alt_rounded, size: 18),
+              label: Text(
+                provider.isManualLocation
+                    ? 'Ubah Pin Manual di Peta'
+                    : 'Pilih Manual di Peta',
+              ),
             ),
             if (canOpenSettings) ...[
               const SizedBox(height: 10),
