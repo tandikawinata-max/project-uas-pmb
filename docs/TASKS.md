@@ -127,7 +127,7 @@ Seluruh 15 task dibagi secara **vertikal (UI Screen + Provider + Repository)** u
 
 ### T13 — Detail Laporan & Bukti Perbaikan (`ReportDetailScreen`)
 - **Penanggung Jawab:** Wila
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **File/Folder Utama:** `lib/repositories/report_repository.dart`, `lib/providers/report_detail_provider.dart`, `lib/screens/detail/report_detail_screen.dart`
 - **Acceptance Criteria:**
   - Menampilkan foto masalah, judul, deskripsi, kategori, keparahan, koordinat GPS, status terkini, dan riwayat catatan dari `report_followups`.
@@ -136,7 +136,7 @@ Seluruh 15 task dibagi secara **vertikal (UI Screen + Provider + Repository)** u
 
 ### T14 — Tindak Lanjut Petugas (`PetugasFollowUpScreen`)
 - **Penanggung Jawab:** Wila
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **File/Folder Utama:** `lib/repositories/report_repository.dart`, `lib/providers/followup_provider.dart`, `lib/screens/detail/petugas_followup_screen.dart`
 - **Acceptance Criteria:**
   - Hanya dapat digunakan oleh peran `Petugas` untuk memperbarui status (`Menunggu` → `Diproses` → `Selesai`) dan mengisi catatan tindak lanjut (wajib min. karakter).
@@ -145,7 +145,7 @@ Seluruh 15 task dibagi secara **vertikal (UI Screen + Provider + Repository)** u
 
 ### T15 — Manajemen & Sinkronisasi Draft Offline SQLite (`OfflineDraftScreen`)
 - **Penanggung Jawab:** Wila
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **File/Folder Utama:** `lib/repositories/offline_draft_repository.dart`, `lib/providers/offline_draft_provider.dart`, `lib/screens/history/offline_draft_screen.dart`
 - **Acceptance Criteria:**
   - Membaca dan menampilkan daftar draft dari tabel SQLite `offline_drafts` (thumbnail lokal, judul, kategori, keparahan, koordinat, dan status sinkronisasi).

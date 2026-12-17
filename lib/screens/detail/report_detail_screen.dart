@@ -1,31 +1,785 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/app_colors.dart';
 import '../../core/app_theme.dart';
+import '../../models/report.dart';
+import '../../models/report_followup.dart';
+import '../../providers/report_detail_provider.dart';
+import '../../widgets/app_state_widget.dart';
+import '../../widgets/primary_button.dart';
+import '../../widgets/status_badge.dart';
 
-class ReportDetailScreen extends StatelessWidget {
+/// Halaman detail laporan infrastruktur jalan dan riwayat tindak lanjut petugas.
+class ReportDetailScreen extends StatefulWidget {
   const ReportDetailScreen({super.key});
+
+  @override
+  State<ReportDetailScreen> createState() => _ReportDetailScreenState();
+}
+
+class _ReportDetailScreenState extends State<ReportDetailScreen> {
+  bool _hasInitialized = false;
+  String _reportId = '';
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_hasInitialized) {
+      return;
+    }
+    _hasInitialized = true;
+    _reportId = _extractReportId(ModalRoute.of(context)?.settings.arguments);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      context.read<ReportDetailProvider>().loadReportDetail(_reportId);
+    });
+  }
+
+  String _extractReportId(Object? arguments) {
+    if (arguments is String) {
+      return arguments.trim();
+    }
+    if (arguments is Map) {
+      final rawId = arguments['reportId'] ?? arguments['id'];
+      return rawId?.toString().trim() ?? '';
+    }
+    return '';
+  }
+
+  Future<void> _openPetugasFollowUp(String reportId) async {
+    await Navigator.pushNamed(
+      context,
+      '/petugas-followup',
+      arguments: reportId,
+    );
+    if (!mounted) {
+      return;
+    }
+    await context.read<ReportDetailProvider>().refresh();
+  }
+
+  void _showImagePreview(String imageUrl, String title) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: AppColors.textPrimary,
+          insetPadding: const EdgeInsets.all(AppTheme.standardPadding),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: Theme.of(dialogContext)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(color: AppColors.textOnPrimary),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: AppColors.textOnPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(AppTheme.borderRadius),
+                  ),
+                  child: InteractiveViewer(
+                    child: Image.network(
+                      imageUrl,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Icon(
+                          Icons.broken_image_outlined,
+                          size: 56,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<ReportDetailProvider>();
+    final report = provider.report;
+    final showPetugasButton = !provider.isLoading &&
+        provider.errorMessage == null &&
+        report != null &&
+        provider.isPetugas;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Detail Laporan'),
+        actions: [
+          if (_reportId.isNotEmpty)
+            IconButton(
+              tooltip: 'Muat ulang',
+              onPressed: provider.isLoading
+                  ? null
+                  : () => provider.loadReportDetail(_reportId, isRefresh: true),
+              icon: const Icon(Icons.refresh_rounded),
+            ),
+        ],
+      ),
+      body: _buildBody(context, provider),
+      bottomNavigationBar: showPetugasButton
+          ? SafeArea(
+              child: Container(
+                padding: const EdgeInsets.all(AppTheme.standardPadding),
+                decoration: const BoxDecoration(
+                  color: AppColors.surface,
+                  border: Border(top: BorderSide(color: AppColors.border)),
+                ),
+                child: PrimaryButton(
+                  label: 'Tindak Lanjuti Laporan',
+                  icon: Icons.assignment_turned_in_outlined,
+                  onPressed: () => _openPetugasFollowUp(report.id),
+                ),
+              ),
+            )
+          : null,
+    );
+  }
+
+  Widget _buildBody(BuildContext context, ReportDetailProvider provider) {
+    if (provider.isLoading) {
+      return const AppLoadingView(message: 'Memuat detail laporan...');
+    }
+
+    if (provider.errorMessage != null) {
+      return AppErrorView(
+        message: provider.errorMessage!,
+        onRetry: () => provider.loadReportDetail(_reportId),
+      );
+    }
+
+    final report = provider.report;
+    if (report == null) {
+      if (_reportId.isEmpty) {
+        return AppEmptyView(
+          title: 'ID Laporan Tidak Tersedia',
+          subtitle:
+              'Buka halaman ini dari daftar laporan atau peta untuk melihat detail.',
+          icon: Icons.description_outlined,
+          actionLabel: 'Kembali',
+          onAction: () => Navigator.of(context).maybePop(),
+        );
+      }
+
+      return AppEmptyView(
+        title: 'Laporan Tidak Ditemukan',
+        subtitle: 'Data laporan tidak tersedia atau sudah dihapus.',
+        icon: Icons.inbox_outlined,
+        actionLabel: 'Muat Ulang',
+        onAction: () => provider.loadReportDetail(_reportId),
+      );
+    }
+
+    return RefreshIndicator(
+      color: AppColors.primary,
+      onRefresh: () => provider.loadReportDetail(_reportId, isRefresh: true),
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(AppTheme.standardPadding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _NetworkPhotoCard(
+              imageUrl: report.imageUrl,
+              height: 220,
+              emptyMessage: 'Foto laporan belum tersedia.',
+              onTap: report.imageUrl.trim().isNotEmpty
+                  ? () => _showImagePreview(report.imageUrl, 'Foto Laporan')
+                  : null,
+            ),
+            const SizedBox(height: AppTheme.standardPadding),
+            _ReportHeaderSection(report: report),
+            const SizedBox(height: AppTheme.standardPadding),
+            _DescriptionSection(description: report.description),
+            const SizedBox(height: AppTheme.standardPadding),
+            _LocationSection(report: report),
+            if (report.status == 'Selesai') ...[
+              const SizedBox(height: AppTheme.standardPadding),
+              _ProofSection(
+                proofImageUrl: provider.effectiveProofImageUrl,
+                onTapImage: (url) =>
+                    _showImagePreview(url, 'Bukti Perbaikan'),
+              ),
+            ],
+            const SizedBox(height: AppTheme.standardPadding),
+            _FollowupHistorySection(
+              followups: provider.followups,
+              onTapProofImage: (url) =>
+                  _showImagePreview(url, 'Bukti Tindak Lanjut'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReportHeaderSection extends StatelessWidget {
+  final Report report;
+
+  const _ReportHeaderSection({required this.report});
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('ReportDetailScreen'),
-      ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppTheme.standardPadding),
-          child: Text(
-            'ReportDetailScreen - Dalam Pengerjaan (Wila)',
-            style: textTheme.bodyLarge?.copyWith(
-              color: AppColors.textPrimary,
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppTheme.standardPadding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              report.title,
+              style: textTheme.headlineSmall,
             ),
-            textAlign: TextAlign.center,
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                StatusBadge.status(report.status),
+                StatusBadge.severity(report.severity),
+                _CategoryChip(category: report.category),
+              ],
+            ),
+            if (report.createdAt != null) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.schedule_rounded,
+                    size: 16,
+                    color: AppColors.textMuted,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Dilaporkan: ${_formatDateTime(report.createdAt!)}',
+                      style: textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CategoryChip extends StatelessWidget {
+  final String category;
+
+  const _CategoryChip({required this.category});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            _categoryIcon(category),
+            size: 14,
+            color: AppColors.primary,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            _categoryLabel(category),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DescriptionSection extends StatelessWidget {
+  final String description;
+
+  const _DescriptionSection({required this.description});
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppTheme.standardPadding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.notes_rounded,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 8),
+                Text('Deskripsi Masalah', style: textTheme.titleMedium),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              description.trim().isNotEmpty
+                  ? description
+                  : 'Tidak ada deskripsi tambahan.',
+              style: textTheme.bodyLarge,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LocationSection extends StatelessWidget {
+  final Report report;
+
+  const _LocationSection({required this.report});
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final hasAddress = report.addressLabel != null &&
+        report.addressLabel!.trim().isNotEmpty;
+    final coordsText =
+        '${report.latitude.toStringAsFixed(6)}, ${report.longitude.toStringAsFixed(6)}';
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppTheme.standardPadding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.location_on_outlined,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 8),
+                Text('Lokasi & Koordinat GPS', style: textTheme.titleMedium),
+              ],
+            ),
+            if (hasAddress) ...[
+              const SizedBox(height: 8),
+              Text(
+                report.addressLabel!.trim(),
+                style: textTheme.bodyLarge,
+              ),
+            ],
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.gps_fixed_rounded,
+                    size: 16,
+                    color: AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'GPS: $coordsText',
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProofSection extends StatelessWidget {
+  final String? proofImageUrl;
+  final void Function(String url) onTapImage;
+
+  const _ProofSection({
+    required this.proofImageUrl,
+    required this.onTapImage,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final url = proofImageUrl?.trim() ?? '';
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppTheme.standardPadding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.verified_outlined,
+                  size: 18,
+                  color: AppColors.statusSelesai,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Bukti Perbaikan',
+                    style: textTheme.titleMedium,
+                  ),
+                ),
+                const StatusBadge.status('Selesai'),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _NetworkPhotoCard(
+              imageUrl: url,
+              height: 190,
+              emptyMessage: 'Foto bukti perbaikan belum tersedia.',
+              onTap: url.isNotEmpty ? () => onTapImage(url) : null,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FollowupHistorySection extends StatelessWidget {
+  final List<ReportFollowup> followups;
+  final void Function(String url) onTapProofImage;
+
+  const _FollowupHistorySection({
+    required this.followups,
+    required this.onTapProofImage,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(
+              Icons.history_rounded,
+              size: 18,
+              color: AppColors.primary,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'Riwayat Tindak Lanjut (${followups.length})',
+              style: textTheme.titleLarge,
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (followups.isEmpty)
+          const Card(
+            child: AppEmptyView(
+              title: 'Belum Ada Tindak Lanjut',
+              subtitle:
+                  'Laporan ini belum memiliki catatan tindak lanjut dari petugas.',
+              icon: Icons.history_toggle_off_rounded,
+            ),
+          )
+        else
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: followups.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
+            itemBuilder: (context, index) {
+              final item = followups[index];
+              final proofUrl = item.proofImageUrl?.trim() ?? '';
+
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppTheme.standardPadding),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          if (item.previousStatus.trim().isNotEmpty) ...[
+                            StatusBadge.status(item.previousStatus),
+                            const Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 16,
+                              color: AppColors.textMuted,
+                            ),
+                          ],
+                          StatusBadge.status(item.newStatus),
+                        ],
+                      ),
+                      if (item.createdAt != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          _formatDateTime(item.createdAt!),
+                          style: textTheme.bodySmall,
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      Text(
+                        item.note.trim().isNotEmpty
+                            ? item.note
+                            : 'Tidak ada catatan.',
+                        style: textTheme.bodyLarge,
+                      ),
+                      if (proofUrl.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        _NetworkPhotoCard(
+                          imageUrl: proofUrl,
+                          height: 150,
+                          emptyMessage: 'Foto bukti tidak tersedia.',
+                          onTap: () => onTapProofImage(proofUrl),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+      ],
+    );
+  }
+}
+
+class _NetworkPhotoCard extends StatelessWidget {
+  final String imageUrl;
+  final double height;
+  final String emptyMessage;
+  final VoidCallback? onTap;
+
+  const _NetworkPhotoCard({
+    required this.imageUrl,
+    required this.height,
+    required this.emptyMessage,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cleanUrl = imageUrl.trim();
+
+    if (cleanUrl.isEmpty) {
+      return _PhotoPlaceholder(
+        height: height,
+        icon: Icons.image_not_supported_outlined,
+        message: emptyMessage,
+      );
+    }
+
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+        child: Container(
+          height: height,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+            border: Border.all(color: AppColors.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.network(
+                cleanUrl,
+                fit: BoxFit.cover,
+                loadingBuilder: (context, child, progress) {
+                  if (progress == null) {
+                    return child;
+                  }
+                  return const Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
+                  );
+                },
+                errorBuilder: (_, _, _) => _PhotoPlaceholder(
+                  height: height,
+                  icon: Icons.broken_image_outlined,
+                  message: 'Gagal memuat foto.',
+                ),
+              ),
+              if (onTap != null)
+                Positioned(
+                  right: 10,
+                  bottom: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.textPrimary.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.zoom_in_rounded,
+                          size: 14,
+                          color: AppColors.textOnPrimary,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Perbesar',
+                          style:
+                              Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: AppColors.textOnPrimary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
     );
   }
+}
+
+class _PhotoPlaceholder extends StatelessWidget {
+  final double height;
+  final IconData icon;
+  final String message;
+
+  const _PhotoPlaceholder({
+    required this.height,
+    required this.icon,
+    required this.message,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: height,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 40, color: AppColors.textMuted),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            style: Theme.of(context).textTheme.bodyMedium,
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _categoryLabel(String category) {
+  switch (category.trim()) {
+    case 'road_damage':
+      return 'Jalan Rusak';
+    case 'sidewalk_hazard':
+      return 'Trotoar & Pejalan Kaki';
+    case 'safety_facility':
+      return 'Fasilitas Keselamatan';
+    default:
+      return category;
+  }
+}
+
+IconData _categoryIcon(String category) {
+  switch (category.trim()) {
+    case 'road_damage':
+      return Icons.add_road_rounded;
+    case 'sidewalk_hazard':
+      return Icons.directions_walk_rounded;
+    case 'safety_facility':
+      return Icons.traffic_rounded;
+    default:
+      return Icons.report_problem_outlined;
+  }
+}
+
+String _formatDateTime(DateTime dateTime) {
+  final local = dateTime.toLocal();
+  final day = local.day.toString().padLeft(2, '0');
+  final month = local.month.toString().padLeft(2, '0');
+  final year = local.year.toString();
+  final hour = local.hour.toString().padLeft(2, '0');
+  final minute = local.minute.toString().padLeft(2, '0');
+  return '$day/$month/$year $hour:$minute';
 }
