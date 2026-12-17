@@ -43,6 +43,7 @@ class ReportFormProvider extends ChangeNotifier {
   double? _latitude;
   double? _longitude;
   double? _gpsAccuracyMeters;
+  bool _isManualLocation = false;
   bool _isFetchingLocation = false;
   String? _locationErrorMessage;
   LocationFailureType? _locationFailureType;
@@ -66,6 +67,7 @@ class ReportFormProvider extends ChangeNotifier {
   double? get latitude => _latitude;
   double? get longitude => _longitude;
   double? get gpsAccuracyMeters => _gpsAccuracyMeters;
+  bool get isManualLocation => _isManualLocation;
   bool get isFetchingLocation => _isFetchingLocation;
   String? get locationErrorMessage => _locationErrorMessage;
   LocationFailureType? get locationFailureType => _locationFailureType;
@@ -110,6 +112,7 @@ class ReportFormProvider extends ChangeNotifier {
     _latitude = null;
     _longitude = null;
     _gpsAccuracyMeters = null;
+    _isManualLocation = false;
     _isFetchingLocation = false;
     _locationErrorMessage = null;
     _locationFailureType = null;
@@ -186,6 +189,7 @@ class ReportFormProvider extends ChangeNotifier {
       _latitude = coords.latitude;
       _longitude = coords.longitude;
       _gpsAccuracyMeters = coords.accuracyMeters;
+      _isManualLocation = false;
       return true;
     } on LocationException catch (error) {
       _locationErrorMessage = error.message;
@@ -200,6 +204,29 @@ class ReportFormProvider extends ChangeNotifier {
       _isFetchingLocation = false;
       notifyListeners();
     }
+  }
+
+  /// Mengatur koordinat lokasi secara manual dari pemilih pin di peta.
+  void setManualLocation({
+    required double latitude,
+    required double longitude,
+  }) {
+    if (!latitude.isFinite ||
+        !longitude.isFinite ||
+        latitude < -90.0 ||
+        latitude > 90.0 ||
+        longitude < -180.0 ||
+        longitude > 180.0) {
+      return;
+    }
+
+    _latitude = latitude;
+    _longitude = longitude;
+    _gpsAccuracyMeters = null;
+    _isManualLocation = true;
+    _locationErrorMessage = null;
+    _locationFailureType = null;
+    notifyListeners();
   }
 
   /// Membuka pengaturan GPS atau izin aplikasi sesuai jenis kegagalan lokasi terakhir.

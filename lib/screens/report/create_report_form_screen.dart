@@ -781,6 +781,34 @@ class _LocationSectionCard extends StatelessWidget {
     required this.textTheme,
   });
 
+  Future<void> _openManualMapPicker(BuildContext context) async {
+    final result = await Navigator.pushNamed(
+      context,
+      '/pick-location-map',
+      arguments: <String, dynamic>{
+        if (provider.hasLocation) 'latitude': provider.latitude,
+        if (provider.hasLocation) 'longitude': provider.longitude,
+      },
+    );
+    if (!context.mounted || result is! Map) return;
+
+    final rawLat = result['latitude'];
+    final rawLng = result['longitude'];
+    if (rawLat is num && rawLng is num) {
+      provider.setManualLocation(
+        latitude: rawLat.toDouble(),
+        longitude: rawLng.toDouble(),
+      );
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Titik koordinat manual dari peta berhasil dipilih.'),
+          ),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool canOpenSettings =
@@ -881,7 +909,16 @@ class _LocationSectionCard extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    if (provider.gpsAccuracyMeters != null) ...[
+                    if (provider.isManualLocation) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Sumber: Pin manual di peta',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ] else if (provider.gpsAccuracyMeters != null) ...[
                       const SizedBox(height: 4),
                       Text(
                         'Akurasi estimasi: ±${provider.gpsAccuracyMeters!.round()} meter',
@@ -913,7 +950,7 @@ class _LocationSectionCard extends StatelessWidget {
               ),
             ] else ...[
               Text(
-                'Koordinat GPS belum terkunci. Tekan tombol di bawah untuk mengambil lokasi saat ini.',
+                'Koordinat GPS belum terkunci. Ambil lokasi otomatis atau pasang pin manual di peta.',
                 style: textTheme.bodySmall?.copyWith(
                   color: AppColors.textSecondary,
                 ),
@@ -930,25 +967,37 @@ class _LocationSectionCard extends StatelessWidget {
                     icon: const Icon(Icons.my_location_rounded, size: 18),
                     label: Text(
                       provider.hasLocation
-                          ? 'Perbarui Lokasi GPS'
-                          : 'Ambil Lokasi GPS',
+                          ? 'Perbarui GPS'
+                          : 'Ambil GPS',
                     ),
                   ),
                 ),
-                if (canOpenSettings) ...[
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: provider.isFetchingLocation
-                          ? null
-                          : provider.openLocationSettingsForFailure,
-                      icon: const Icon(Icons.settings_outlined, size: 18),
-                      label: const Text('Buka Pengaturan'),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: provider.isBusy
+                        ? null
+                        : () => _openManualMapPicker(context),
+                    icon: const Icon(Icons.add_location_alt_outlined, size: 18),
+                    label: Text(
+                      provider.isManualLocation
+                          ? 'Ubah Pin Peta'
+                          : 'Pilih di Peta',
                     ),
                   ),
-                ],
+                ),
               ],
             ),
+            if (canOpenSettings) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: provider.isFetchingLocation
+                    ? null
+                    : provider.openLocationSettingsForFailure,
+                icon: const Icon(Icons.settings_outlined, size: 18),
+                label: const Text('Buka Pengaturan Lokasi'),
+              ),
+            ],
           ],
         ),
       ),
