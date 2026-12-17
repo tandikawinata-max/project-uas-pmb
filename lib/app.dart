@@ -23,6 +23,7 @@ import 'screens/history/offline_draft_screen.dart';
 import 'screens/map/area_summary_screen.dart';
 import 'screens/map/map_radar_screen.dart';
 import 'screens/map/nearby_reports_screen.dart';
+import 'screens/map/pick_location_map_screen.dart';
 import 'screens/profile/about_team_screen.dart';
 import 'screens/profile/profile_screen.dart';
 import 'screens/report/create_report_form_screen.dart';
@@ -73,6 +74,7 @@ class CekJalanApp extends StatelessWidget {
           '/map-radar': (_) => const MapRadarScreen(),
           '/nearby-reports': (_) => const NearbyReportsScreen(),
           '/area-summary': (_) => const AreaSummaryScreen(),
+          '/pick-location-map': (_) => const PickLocationMapScreen(),
           '/report-detail': (_) => const ReportDetailScreen(),
           '/petugas-followup': (_) => const PetugasFollowUpScreen(),
           '/my-reports': (_) => const MyReportsScreen(),

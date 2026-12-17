@@ -374,6 +374,32 @@ class _RadarTopControls extends StatelessWidget {
     required this.visibleCount,
   });
 
+  String _shortCategoryLabel(String category) {
+    switch (category) {
+      case 'road_damage':
+        return 'Jalan Rusak';
+      case 'sidewalk_hazard':
+        return 'Trotoar';
+      case 'safety_facility':
+        return 'Keselamatan';
+      default:
+        return category;
+    }
+  }
+
+  Color _categoryColor(String category) {
+    switch (category) {
+      case 'road_damage':
+        return AppColors.severityBahaya;
+      case 'sidewalk_hazard':
+        return AppColors.severitySedang;
+      case 'safety_facility':
+        return AppColors.statusDiproses;
+      default:
+        return AppColors.primary;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -438,6 +464,21 @@ class _RadarTopControls extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
+                ...AppConstants.reportCategories.map((category) {
+                  final selected = mapProvider.selectedCategory == category;
+                  final tone = _categoryColor(category);
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: _CompactFilterChip(
+                      label: _shortCategoryLabel(category),
+                      tone: tone,
+                      selected: selected,
+                      onTap: () => context
+                          .read<MapProvider>()
+                          .setCategoryFilter(category),
+                    ),
+                  );
+                }),
                 ...AppConstants.reportSeverities.map((severity) {
                   final selected = mapProvider.selectedSeverity == severity;
                   final tone = AppColors.bySeverity(severity);
@@ -542,14 +583,27 @@ class _ReportPinMarker extends StatelessWidget {
     required this.onTap,
   });
 
-  IconData _statusIcon(String status) {
+  IconData _categoryIcon(String category) {
+    switch (category.trim()) {
+      case 'road_damage':
+        return Icons.add_road_rounded;
+      case 'sidewalk_hazard':
+        return Icons.directions_walk_rounded;
+      case 'safety_facility':
+        return Icons.traffic_rounded;
+      default:
+        return Icons.report_problem_rounded;
+    }
+  }
+
+  IconData _statusBadgeIcon(String status) {
     switch (status.trim().toLowerCase()) {
       case 'selesai':
         return Icons.check_rounded;
       case 'diproses':
         return Icons.build_rounded;
       default:
-        return Icons.priority_high_rounded;
+        return Icons.schedule_rounded;
     }
   }
 
@@ -558,7 +612,6 @@ class _ReportPinMarker extends StatelessWidget {
     final severityColor = AppColors.bySeverity(report.severity);
     final statusColor = AppColors.byStatus(report.status);
     final isDone = report.status.trim().toLowerCase() == 'selesai';
-    final pinColor = isDone ? statusColor : severityColor;
 
     return GestureDetector(
       onTap: onTap,
@@ -571,7 +624,9 @@ class _ReportPinMarker extends StatelessWidget {
             width: isSelected ? 36 : 30,
             height: isSelected ? 36 : 30,
             decoration: BoxDecoration(
-              color: pinColor,
+              color: isDone
+                  ? statusColor.withValues(alpha: 0.9)
+                  : severityColor,
               shape: BoxShape.circle,
               border: Border.all(
                 color: isSelected ? AppColors.primary : AppColors.surface,
@@ -586,7 +641,7 @@ class _ReportPinMarker extends StatelessWidget {
               ],
             ),
             child: Icon(
-              _statusIcon(report.status),
+              _categoryIcon(report.category),
               size: isSelected ? 18 : 15,
               color: AppColors.textOnPrimary,
             ),
@@ -597,25 +652,31 @@ class _ReportPinMarker extends StatelessWidget {
               width: 4,
               height: 8,
               decoration: BoxDecoration(
-                color: isSelected ? AppColors.primary : pinColor,
+                color: isSelected
+                    ? AppColors.primary
+                    : (isDone ? statusColor : severityColor),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
           ),
-          if (!isDone)
-            Positioned(
-              right: -2,
-              top: -2,
-              child: Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: statusColor,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.surface, width: 1.5),
-                ),
+          Positioned(
+            right: -3,
+            top: -3,
+            child: Container(
+              width: 14,
+              height: 14,
+              decoration: BoxDecoration(
+                color: statusColor,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.surface, width: 1.5),
+              ),
+              child: Icon(
+                _statusBadgeIcon(report.status),
+                size: 8,
+                color: AppColors.textOnPrimary,
               ),
             ),
+          ),
         ],
       ),
     );
@@ -772,18 +833,49 @@ class _RadarLegendBar extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
+            _LegendIcon(label: 'Jalan', icon: Icons.add_road_rounded),
+            SizedBox(width: 10),
+            _LegendIcon(label: 'Trotoar', icon: Icons.directions_walk_rounded),
+            SizedBox(width: 10),
+            _LegendIcon(label: 'Keselamatan', icon: Icons.traffic_rounded),
+            SizedBox(width: 12),
             _LegendDot(label: 'Bahaya', color: AppColors.severityBahaya),
-            SizedBox(width: 12),
+            SizedBox(width: 10),
             _LegendDot(label: 'Sedang', color: AppColors.severitySedang),
-            SizedBox(width: 12),
+            SizedBox(width: 10),
             _LegendDot(label: 'Ringan', color: AppColors.severityRingan),
-            SizedBox(width: 12),
+            SizedBox(width: 10),
             _LegendDot(label: 'Diproses', color: AppColors.statusDiproses),
-            SizedBox(width: 12),
+            SizedBox(width: 10),
             _LegendDot(label: 'Selesai', color: AppColors.statusSelesai),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _LegendIcon extends StatelessWidget {
+  final String label;
+  final IconData icon;
+
+  const _LegendIcon({required this.label, required this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13, color: AppColors.primary),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+        ),
+      ],
     );
   }
 }

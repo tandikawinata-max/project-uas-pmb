@@ -190,6 +190,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             _buildPetugasSummaryCard(context, feedProvider),
           ],
           const SizedBox(height: 12),
+          _buildSpatialMenuBar(context),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
@@ -283,6 +285,37 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildSpatialMenuBar(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: _SpatialShortcutButton(
+            icon: Icons.map_rounded,
+            label: 'Peta Semua Pin',
+            isHighlighted: true,
+            onTap: () => Navigator.pushNamed(context, '/map-radar'),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _SpatialShortcutButton(
+            icon: Icons.near_me_outlined,
+            label: 'Sekitar GPS',
+            onTap: () => Navigator.pushNamed(context, '/nearby-reports'),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _SpatialShortcutButton(
+            icon: Icons.bar_chart_rounded,
+            label: 'Statistik Area',
+            onTap: () => Navigator.pushNamed(context, '/area-summary'),
+          ),
+        ),
+      ],
     );
   }
 
@@ -393,6 +426,66 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             },
           );
         },
+      ),
+    );
+  }
+}
+
+class _SpatialShortcutButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool isHighlighted;
+
+  const _SpatialShortcutButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.isHighlighted = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+        decoration: BoxDecoration(
+          color: isHighlighted
+              ? AppColors.primary.withValues(alpha: 0.1)
+              : AppColors.background,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isHighlighted
+                ? AppColors.primary.withValues(alpha: 0.35)
+                : AppColors.border,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: AppColors.primary,
+            ),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                style: textTheme.bodySmall?.copyWith(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
