@@ -6,6 +6,8 @@ import '../../core/app_theme.dart';
 import '../../core/constants/app_constants.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/feed_provider.dart';
+import '../../providers/profile_provider.dart';
+import '../../repositories/auth_repository.dart';
 import '../../repositories/location_repository.dart';
 import '../../widgets/app_state_widget.dart';
 import '../../widgets/primary_button.dart';
@@ -20,19 +22,66 @@ class HomeFeedScreen extends StatefulWidget {
 }
 
 class _HomeFeedScreenState extends State<HomeFeedScreen> {
+  bool _isPetugasRole(String? role) {
+    final normalized = (role ?? '').trim().toLowerCase();
+    return normalized == 'petugas';
+  }
+
+  UserProfile? _resolveActiveUser(
+    UserProfile? authUser,
+    UserProfile? profileUser,
+  ) {
+    if (profileUser != null &&
+        (authUser == null || profileUser.id == authUser.id)) {
+      return profileUser;
+    }
+    return authUser;
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final isPetugas = (context.read<AuthProvider>().currentUser?.role ?? '')
-              .trim()
-              .toLowerCase() ==
-          'petugas';
-      context.read<FeedProvider>().loadLatestReports(
-            sortByNearestGps: isPetugas,
-          );
+      _initializeFeedAndRole();
     });
+  }
+
+  Future<void> _initializeFeedAndRole() async {
+    final authUser = context.read<AuthProvider>().currentUser;
+    final profileProvider = context.read<ProfileProvider>();
+    final feedProvider = context.read<FeedProvider>();
+
+    var activeUser = _resolveActiveUser(authUser, profileProvider.profile);
+    if (activeUser == null) {
+      await profileProvider.loadProfile(fallbackProfile: authUser);
+      if (!mounted) return;
+      activeUser = _resolveActiveUser(authUser, profileProvider.profile);
+    }
+
+    final initialIsPetugas = _isPetugasRole(activeUser?.role);
+    await feedProvider.loadLatestReports(
+      sortByNearestGps: initialIsPetugas,
+    );
+    if (!mounted) return;
+
+    // Sinkronkan profil terbaru dari server bila ProfileProvider belum memuat user aktif.
+    final cachedProfile = profileProvider.profile;
+    if (cachedProfile == null ||
+        (authUser != null && cachedProfile.id != authUser.id)) {
+      await profileProvider.loadProfile(fallbackProfile: authUser);
+      if (!mounted) return;
+      final refreshedUser = _resolveActiveUser(
+        context.read<AuthProvider>().currentUser,
+        profileProvider.profile,
+      );
+      final refreshedIsPetugas = _isPetugasRole(refreshedUser?.role);
+      if (refreshedIsPetugas != initialIsPetugas) {
+        await feedProvider.loadLatestReports(
+          sortByNearestGps: refreshedIsPetugas,
+        );
+      }
+    }
   }
 
   String _categoryLabel(String category) {
@@ -51,10 +100,13 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   @override
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
+    final profileProvider = context.watch<ProfileProvider>();
     final feedProvider = context.watch<FeedProvider>();
-    final currentUser = authProvider.currentUser;
-    final isPetugas =
-        (currentUser?.role ?? '').trim().toLowerCase() == 'petugas';
+    final currentUser = _resolveActiveUser(
+      authProvider.currentUser,
+      profileProvider.profile,
+    );
+    final isPetugas = _isPetugasRole(currentUser?.role);
     final userName = (currentUser != null && currentUser.fullName.isNotEmpty)
         ? currentUser.fullName
         : 'Pengguna';
@@ -302,7 +354,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         Expanded(
           child: _SpatialShortcutButton(
             icon: Icons.map_rounded,
-            label: 'Peta Semua Pin',
+            label: 'Peta Semua',
             isHighlighted: true,
             onTap: () => Navigator.pushNamed(context, '/map-radar'),
           ),
