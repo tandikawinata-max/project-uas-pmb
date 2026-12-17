@@ -47,6 +47,7 @@ class ReportFormProvider extends ChangeNotifier {
   bool _isFetchingLocation = false;
   String? _locationErrorMessage;
   LocationFailureType? _locationFailureType;
+  int _locationRequestEpoch = 0;
 
   bool _isPickingImage = false;
   bool _isSubmittingOnline = false;
@@ -116,6 +117,7 @@ class ReportFormProvider extends ChangeNotifier {
     _isFetchingLocation = false;
     _locationErrorMessage = null;
     _locationFailureType = null;
+    _locationRequestEpoch++;
 
     _isPickingImage = false;
     _isSubmittingOnline = false;
@@ -179,6 +181,7 @@ class ReportFormProvider extends ChangeNotifier {
   Future<bool> fetchCurrentLocation() async {
     if (_isFetchingLocation) return false;
 
+    final requestEpoch = ++_locationRequestEpoch;
     _isFetchingLocation = true;
     _locationErrorMessage = null;
     _locationFailureType = null;
@@ -186,23 +189,34 @@ class ReportFormProvider extends ChangeNotifier {
 
     try {
       final coords = await _locationRepository.getCurrentLocation();
+      if (requestEpoch != _locationRequestEpoch) {
+        return false;
+      }
       _latitude = coords.latitude;
       _longitude = coords.longitude;
       _gpsAccuracyMeters = coords.accuracyMeters;
       _isManualLocation = false;
       return true;
     } on LocationException catch (error) {
+      if (requestEpoch != _locationRequestEpoch) {
+        return false;
+      }
       _locationErrorMessage = error.message;
       _locationFailureType = error.type;
       return false;
     } catch (_) {
+      if (requestEpoch != _locationRequestEpoch) {
+        return false;
+      }
       _locationErrorMessage =
           'Gagal mengambil koordinat GPS perangkat. Silakan coba lagi.';
       _locationFailureType = LocationFailureType.unknown;
       return false;
     } finally {
-      _isFetchingLocation = false;
-      notifyListeners();
+      if (requestEpoch == _locationRequestEpoch) {
+        _isFetchingLocation = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -220,10 +234,12 @@ class ReportFormProvider extends ChangeNotifier {
       return;
     }
 
+    _locationRequestEpoch++;
     _latitude = latitude;
     _longitude = longitude;
     _gpsAccuracyMeters = null;
     _isManualLocation = true;
+    _isFetchingLocation = false;
     _locationErrorMessage = null;
     _locationFailureType = null;
     notifyListeners();
@@ -254,7 +270,7 @@ class ReportFormProvider extends ChangeNotifier {
       return 'Deskripsi laporan wajib diisi.';
     }
     if (!hasLocation) {
-      return 'Koordinat GPS belum terkunci. Tekan tombol Ambil Lokasi GPS terlebih dahulu.';
+      return 'Koordinat GPS belum terkunci. Ambil lokasi GPS atau pilih titik di peta terlebih dahulu.';
     }
     return null;
   }
