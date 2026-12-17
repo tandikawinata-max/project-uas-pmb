@@ -12,6 +12,16 @@ import '../models/report_followup.dart';
 
 typedef _JsonMap = Map<String, dynamic>;
 
+/// Exception khusus saat pengiriman laporan gagal karena perangkat offline / gangguan jaringan.
+class ReportNetworkException implements Exception {
+  final String message;
+
+  const ReportNetworkException(this.message);
+
+  @override
+  String toString() => message;
+}
+
 /// Repository untuk operasi laporan (`reports`) dan tindak lanjut (`report_followups`).
 class ReportRepository {
   final SupabaseClient? client;
@@ -369,6 +379,111 @@ class ReportRepository {
     return _client.storage
         .from(AppConstants.reportImagesBucket)
         .getPublicUrl(storagePath);
+  }
+
+  /// Mengompresi & mengunggah foto laporan ke `report-images/issues/`,
+  /// lalu menyisipkan laporan baru ke tabel `reports` dengan status awal `Menunggu`.
+  Future<Report> createReport({
+    required File imageFile,
+    required String title,
+    required String description,
+    required String category,
+    required String severity,
+    required double latitude,
+    required double longitude,
+    String? addressLabel,
+    String? cvSuggestedCategory,
+    bool isCvCorrected = false,
+  }) async {
+    final trimmedTitle = title.trim();
+    final trimmedDescription = description.trim();
+    final trimmedCategory = category.trim();
+    final trimmedSeverity = severity.trim();
+    final trimmedAddress = addressLabel?.trim();
+    final trimmedCvCategory = cvSuggestedCategory?.trim();
+
+    if (trimmedTitle.isEmpty) {
+      throw Exception('Judul laporan wajib diisi.');
+    }
+    if (trimmedDescription.isEmpty) {
+      throw Exception('Deskripsi laporan wajib diisi.');
+    }
+    if (!AppConstants.reportCategories.contains(trimmedCategory)) {
+      throw Exception('Kategori laporan tidak valid.');
+    }
+    if (!AppConstants.reportSeverities.contains(trimmedSeverity)) {
+      throw Exception('Tingkat keparahan laporan tidak valid.');
+    }
+    if (!await imageFile.exists()) {
+      throw Exception('File foto tidak ditemukan. Silakan pilih foto ulang.');
+    }
+
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw Exception(
+        'Sesi pengguna berakhir. Silakan login kembali untuk mengirim laporan.',
+      );
+    }
+
+    try {
+      final compressedFile = await _compressImage(
+        imageFile,
+        prefix: 'cekjalan_issue',
+      );
+      final imageUrl = await _uploadImageToBucket(
+        file: compressedFile,
+        folder: 'issues',
+        keyPrefix: user.id,
+      );
+
+      final payload = <String, dynamic>{
+        'reporter_id': user.id,
+        'title': trimmedTitle,
+        'description': trimmedDescription,
+        'category': trimmedCategory,
+        'severity': trimmedSeverity,
+        'status': 'Menunggu',
+        'image_url': imageUrl,
+        'latitude': latitude,
+        'longitude': longitude,
+        if (trimmedAddress != null && trimmedAddress.isNotEmpty)
+          'address_label': trimmedAddress,
+        if (trimmedCvCategory != null && trimmedCvCategory.isNotEmpty)
+          'cv_suggested_category': trimmedCvCategory,
+        if (isCvCorrected) 'is_cv_corrected': true,
+      };
+
+      final inserted = await _insertReportRecord(payload);
+      final normalized = <String, dynamic>{
+        ...inserted,
+        'user_id': inserted['user_id'] ?? inserted['reporter_id'] ?? user.id,
+      };
+      return Report.fromJson(normalized);
+    } on SocketException {
+      throw const ReportNetworkException(
+        'Tidak ada koneksi internet. Anda dapat menyimpan laporan ke Draft Offline.',
+      );
+    } on StorageException catch (error) {
+      throw Exception('Gagal mengunggah foto laporan: ${error.message}');
+    } on PostgrestException catch (error) {
+      throw Exception('Gagal menyimpan laporan ke server: ${error.message}');
+    } catch (error) {
+      final text = error.toString().toLowerCase();
+      if (text.contains('socketexception') ||
+          text.contains('failed host lookup') ||
+          text.contains('network is unreachable') ||
+          text.contains('connection refused') ||
+          text.contains('connection timed out') ||
+          text.contains('clientexception')) {
+        throw const ReportNetworkException(
+          'Tidak ada koneksi internet. Anda dapat menyimpan laporan ke Draft Offline.',
+        );
+      }
+      if (error is Exception) {
+        rethrow;
+      }
+      throw Exception('Gagal mengirim laporan: $error');
+    }
   }
 
   Future<Report> submitOfflineDraft(OfflineDraft draft) async {

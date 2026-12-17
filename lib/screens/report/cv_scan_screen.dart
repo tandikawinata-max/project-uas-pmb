@@ -30,27 +30,33 @@ class CvScanScreen extends StatelessWidget {
     }
   }
 
-  void _navigateToCreateReport(
+  Future<void> _navigateToCreateReport(
     BuildContext context,
     CvScanProvider provider,
-  ) {
+  ) async {
     final File? imageFile = provider.effectiveImage;
     if (imageFile == null) return;
 
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
+    final bool? submitted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
         settings: RouteSettings(
           name: '/create-report',
           arguments: <String, dynamic>{
             'imageFile': imageFile,
             'cvResult': provider.analysisResult,
             'suggestedTitle': provider.suggestedTitle,
+            'description': provider.description,
             'confidence': provider.confidence,
           },
         ),
         builder: (_) => const CreateReportFormScreen(),
       ),
     );
+
+    if (submitted == true && context.mounted) {
+      provider.reset();
+      Navigator.of(context).pop(true);
+    }
   }
 
   @override
