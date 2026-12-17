@@ -73,7 +73,7 @@ Seluruh 15 task dibagi secara **vertikal (UI Screen + Provider + Repository)** u
 
 ### T07 — Beranda Feed Laporan (`HomeFeedScreen`)
 - **Penanggung Jawab:** Trisna
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **File/Folder Utama:** `lib/repositories/report_repository.dart`, `lib/providers/feed_provider.dart`, `lib/screens/feed/home_feed_screen.dart`, `lib/widgets/report_card.dart`
 - **Acceptance Criteria:**
   - Mengambil daftar laporan terbaru dari tabel `reports` secara terurut waktu terbaru melalui `FeedProvider`.
@@ -82,7 +82,7 @@ Seluruh 15 task dibagi secara **vertikal (UI Screen + Provider + Repository)** u
 
 ### T08 — Pencarian & Filter Laporan (`SearchFilterScreen`)
 - **Penanggung Jawab:** Trisna
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **File/Folder Utama:** `lib/repositories/report_repository.dart`, `lib/providers/feed_provider.dart`, `lib/screens/feed/search_filter_screen.dart`
 - **Acceptance Criteria:**
   - Mendukung pencarian kata kunci judul/deskripsi serta filter kombinasi kategori (`road_damage`, `sidewalk_hazard`, `safety_facility`), keparahan, dan status.
@@ -91,7 +91,7 @@ Seluruh 15 task dibagi secara **vertikal (UI Screen + Provider + Repository)** u
 
 ### T09 — Riwayat Laporan Saya (`MyReportsScreen`)
 - **Penanggung Jawab:** Trisna
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **File/Folder Utama:** `lib/repositories/report_repository.dart`, `lib/providers/feed_provider.dart`, `lib/screens/history/my_reports_screen.dart`
 - **Acceptance Criteria:**
   - Mengambil daftar laporan khusus `user_id` pengguna yang sedang login dari `ReportRepository`.

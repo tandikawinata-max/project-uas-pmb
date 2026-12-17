@@ -9,8 +9,6 @@ import '../core/utils/image_compressor.dart';
 import '../models/offline_draft.dart';
 import '../models/report.dart';
 import '../models/report_followup.dart';
-// Jika submitOfflineDraft memakai model draft (misal offline_draft.dart),
-// tambahkan kembali import-nya di baris ini.
 
 /// Repository untuk operasi laporan (`reports`) dan tindak lanjut (`report_followups`).
 class ReportRepository {
@@ -458,6 +456,7 @@ class ReportRepository {
       throw Exception('Gagal mengirim draf laporan: $error');
     }
   }
+
   Future<File> _compressImage(
     File sourceFile, {
     required String prefix,
@@ -506,6 +505,7 @@ class ReportRepository {
       return helperFile;
     }
   }
+
   Future<String> _uploadImageToBucket({
     required File file,
     required String folder,
@@ -531,7 +531,8 @@ class ReportRepository {
         .from(AppConstants.reportImagesBucket)
         .getPublicUrl(storagePath);
   }
-  Future<Map<String, dynamic>> _insertReportRecord(
+
+  Future> _insertReportRecord(
     Map<String, dynamic> initialPayload,
   ) async {
     var payload = Map<String, dynamic>.from(initialPayload);
@@ -574,5 +575,4 @@ class ReportRepository {
         await _client.from('reports').insert(payload).select().single();
     return Map<String, dynamic>.from(inserted);
   }
-  // TEMPEL KEMBALI method `submitOfflineDraft` (dan helper-nya jika ada) dari commit Wila di sini.
 }
