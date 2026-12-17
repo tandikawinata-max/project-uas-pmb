@@ -931,7 +931,7 @@ class _LocationSectionCard extends StatelessWidget {
                           Text(
                             provider.isManualLocation
                                 ? 'Sumber: Pin Manual di Peta'
-                                : 'Sumber: Lokasi Sekarang (GPS)',
+                                : 'Sumber: GPS Otomatis',
                             style: textTheme.bodySmall?.copyWith(
                               color: provider.isManualLocation
                                   ? AppColors.primary
@@ -1013,8 +1013,8 @@ class _LocationSectionCard extends StatelessWidget {
               icon: const Icon(Icons.my_location_rounded, size: 18),
               label: Text(
                 provider.hasLocation && !provider.isManualLocation
-                    ? 'Perbarui Lokasi Sekarang (GPS)'
-                    : 'Gunakan Lokasi Sekarang (GPS)',
+                    ? 'Perbarui Lokasi GPS'
+                    : 'Lokasi Sekarang (GPS)',
               ),
             ),
             const SizedBox(height: 10),
@@ -1028,7 +1028,7 @@ class _LocationSectionCard extends StatelessWidget {
               icon: const Icon(Icons.add_location_alt_rounded, size: 18),
               label: Text(
                 provider.isManualLocation
-                    ? 'Ubah Pin Manual di Peta'
+                    ? 'Ubah Pin di Peta'
                     : 'Pilih Manual di Peta',
               ),
             ),
