@@ -46,15 +46,36 @@ class AreaSummary {
       for (final status in Report.allowedStatuses) status: 0,
     };
 
+    final categoryLookup = {
+      for (final category in Report.allowedCategories)
+        category.toLowerCase(): category,
+    };
+    final severityLookup = {
+      for (final severity in Report.allowedSeverities)
+        severity.toLowerCase(): severity,
+    };
+    final statusLookup = {
+      for (final status in Report.allowedStatuses) status.toLowerCase(): status,
+    };
+
     for (final report in reports) {
-      if (categoryCounts.containsKey(report.category)) {
-        categoryCounts[report.category] = categoryCounts[report.category]! + 1;
+      final canonicalCategory =
+          categoryLookup[report.category.trim().toLowerCase()];
+      if (canonicalCategory != null) {
+        categoryCounts[canonicalCategory] =
+            categoryCounts[canonicalCategory]! + 1;
       }
-      if (severityCounts.containsKey(report.severity)) {
-        severityCounts[report.severity] = severityCounts[report.severity]! + 1;
+
+      final canonicalSeverity =
+          severityLookup[report.severity.trim().toLowerCase()];
+      if (canonicalSeverity != null) {
+        severityCounts[canonicalSeverity] =
+            severityCounts[canonicalSeverity]! + 1;
       }
-      if (statusCounts.containsKey(report.status)) {
-        statusCounts[report.status] = statusCounts[report.status]! + 1;
+
+      final canonicalStatus = statusLookup[report.status.trim().toLowerCase()];
+      if (canonicalStatus != null) {
+        statusCounts[canonicalStatus] = statusCounts[canonicalStatus]! + 1;
       }
     }
 
@@ -64,6 +85,19 @@ class AreaSummary {
       bySeverity: severityCounts,
       byStatus: statusCounts,
     );
+  }
+
+  bool get isEmpty => totalReports == 0;
+
+  int countForCategory(String category) => byCategory[category] ?? 0;
+
+  int countForSeverity(String severity) => bySeverity[severity] ?? 0;
+
+  int countForStatus(String status) => byStatus[status] ?? 0;
+
+  double ratioOf(int count) {
+    if (totalReports <= 0) return 0.0;
+    return (count / totalReports).clamp(0.0, 1.0);
   }
 
   factory AreaSummary.fromJson(Map<String, dynamic> json) {

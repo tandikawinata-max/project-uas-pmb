@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/constants/app_constants.dart';
 import '../core/utils/image_compressor.dart';
+import '../models/area_summary.dart';
 import '../models/offline_draft.dart';
 import '../models/report.dart';
 import '../models/report_followup.dart';
@@ -98,6 +99,21 @@ class ReportRepository {
       status: status,
       severity: severity,
     );
+  }
+
+  /// Mengambil dan mengagregasi statistik laporan (`AreaSummary`) berdasarkan
+  /// 3 kategori terkunci, 3 tingkat keparahan, dan 3 status penyelesaian.
+  Future<AreaSummary> fetchAreaSummary({
+    String? category,
+    String? status,
+    String? severity,
+  }) async {
+    final reports = await fetchReports(
+      category: category,
+      status: status,
+      severity: severity,
+    );
+    return AreaSummary.fromReports(reports);
   }
 
   /// Mengambil daftar laporan khusus milik pengguna yang sedang login (`user_id`).
