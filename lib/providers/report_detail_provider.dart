@@ -24,6 +24,7 @@ class ReportDetailProvider extends ChangeNotifier {
   Report? _report;
   List<ReportFollowup> _followups = const <ReportFollowup>[];
   bool _isPetugas = false;
+  ReporterSummary? _reporterSummary;
   String? _currentReportId;
 
   // --- State Jarak Lokasi Petugas ---
@@ -37,6 +38,7 @@ class ReportDetailProvider extends ChangeNotifier {
   Report? get report => _report;
   List<ReportFollowup> get followups => _followups;
   bool get isPetugas => _isPetugas;
+  ReporterSummary? get reporterSummary => _reporterSummary;
   String? get currentReportId => _currentReportId;
 
   double? get distanceFromPetugasMeters => _distanceFromPetugasMeters;
@@ -93,6 +95,7 @@ class ReportDetailProvider extends ChangeNotifier {
       _report = null;
       _followups = const <ReportFollowup>[];
       _isPetugas = false;
+      _reporterSummary = null;
       _resetDistanceState();
       _errorMessage = null;
       _isLoading = false;
@@ -104,6 +107,7 @@ class ReportDetailProvider extends ChangeNotifier {
       _report = null;
       _followups = const <ReportFollowup>[];
       _isPetugas = false;
+      _reporterSummary = null;
       _resetDistanceState();
     }
 
@@ -122,16 +126,26 @@ class ReportDetailProvider extends ChangeNotifier {
         _report = null;
         _followups = const <ReportFollowup>[];
         _isPetugas = false;
+        _reporterSummary = null;
         _resetDistanceState();
         return;
       }
 
       final followupsResult = await followupsFuture;
       final roleResult = await roleFuture;
+      final isPetugasUser = (roleResult ?? '').trim().toLowerCase() == 'petugas';
+
+      ReporterSummary? reporterSummaryResult;
+      if (isPetugasUser && reportResult.userId.trim().isNotEmpty) {
+        reporterSummaryResult = await _repository.fetchReporterSummary(
+          reportResult.userId,
+        );
+      }
 
       _report = reportResult;
       _followups = followupsResult;
-      _isPetugas = (roleResult ?? '').trim().toLowerCase() == 'petugas';
+      _isPetugas = isPetugasUser;
+      _reporterSummary = reporterSummaryResult;
     } catch (error) {
       _errorMessage = _cleanErrorMessage(error);
     } finally {
@@ -221,6 +235,7 @@ class ReportDetailProvider extends ChangeNotifier {
     _report = null;
     _followups = const <ReportFollowup>[];
     _isPetugas = false;
+    _reporterSummary = null;
     _currentReportId = null;
     _resetDistanceState();
     _safeNotify();
