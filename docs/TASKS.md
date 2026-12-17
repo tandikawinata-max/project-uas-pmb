@@ -145,7 +145,7 @@ Seluruh 15 task dibagi secara **vertikal (UI Screen + Provider + Repository)** u
 
 ### T15 — Manajemen & Sinkronisasi Draft Offline SQLite (`OfflineDraftScreen`)
 - **Penanggung Jawab:** Wila
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **File/Folder Utama:** `lib/repositories/offline_draft_repository.dart`, `lib/providers/offline_draft_provider.dart`, `lib/screens/history/offline_draft_screen.dart`
 - **Acceptance Criteria:**
   - Membaca dan menampilkan daftar draft dari tabel SQLite `offline_drafts` (thumbnail lokal, judul, kategori, keparahan, koordinat, dan status sinkronisasi).

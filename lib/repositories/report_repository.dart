@@ -6,16 +6,124 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/constants/app_constants.dart';
 import '../core/utils/image_compressor.dart';
+import '../models/offline_draft.dart';
 import '../models/report.dart';
 import '../models/report_followup.dart';
+// Jika submitOfflineDraft memakai model draft (misal offline_draft.dart),
+// tambahkan kembali import-nya di baris ini.
 
 /// Repository untuk operasi laporan (`reports`) dan tindak lanjut (`report_followups`).
 class ReportRepository {
-  final SupabaseClient? _injectedClient;
+  final SupabaseClient? client;
 
-  ReportRepository({SupabaseClient? client}) : _injectedClient = client;
+  ReportRepository({this.client});
 
-  SupabaseClient get _client => _injectedClient ?? Supabase.instance.client;
+  SupabaseClient get _client => client ?? Supabase.instance.client;
+
+  /// Mengambil daftar laporan publik dengan opsi filter kategori, status,
+  /// tingkat keparahan, dan pencarian kata kunci pada judul/deskripsi.
+  Future<List<Report>> fetchReports({
+    String? category,
+    String? status,
+    String? severity,
+    String? query,
+  }) async {
+    try {
+      var request = _client.from('reports').select();
+
+      final trimmedCategory = category?.trim();
+      if (trimmedCategory != null && trimmedCategory.isNotEmpty) {
+        request = request.eq('category', trimmedCategory);
+      }
+
+      final trimmedStatus = status?.trim();
+      if (trimmedStatus != null && trimmedStatus.isNotEmpty) {
+        request = request.eq('status', trimmedStatus);
+      }
+
+      final trimmedSeverity = severity?.trim();
+      if (trimmedSeverity != null && trimmedSeverity.isNotEmpty) {
+        request = request.eq('severity', trimmedSeverity);
+      }
+
+      final trimmedQuery = query?.trim();
+      if (trimmedQuery != null && trimmedQuery.isNotEmpty) {
+        final safeQuery = trimmedQuery.replaceAll(',', ' ').replaceAll('%', '');
+        if (safeQuery.isNotEmpty) {
+          request = request.or(
+            'title.ilike.%$safeQuery%,description.ilike.%$safeQuery%',
+          );
+        }
+      }
+
+      final response = await request.order('created_at', ascending: false);
+      return (response as List<dynamic>)
+          .map(
+            (item) => Report.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList();
+    } on PostgrestException {
+      throw Exception('Gagal memuat data laporan dari server.');
+    } catch (_) {
+      throw Exception(
+        'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.',
+      );
+    }
+  }
+
+  /// Mengambil daftar laporan terbaru dari tabel `reports` terurut `created_at` menurun.
+  Future<List<Report>> fetchLatestReports() {
+    return fetchReports();
+  }
+
+  /// Mengambil daftar laporan khusus milik pengguna yang sedang login (`user_id`).
+  Future<List<Report>> fetchMyReports({
+    String? userId,
+    String? status,
+  }) async {
+    try {
+      final effectiveUserId = (userId != null && userId.trim().isNotEmpty)
+          ? userId.trim()
+          : _client.auth.currentUser?.id;
+
+      if (effectiveUserId == null || effectiveUserId.isEmpty) {
+        throw Exception(
+          'Sesi pengguna tidak ditemukan. Silakan login terlebih dahulu.',
+        );
+      }
+
+      var request = _client
+          .from('reports')
+          .select()
+          .eq('user_id', effectiveUserId);
+
+      final trimmedStatus = status?.trim();
+      if (trimmedStatus != null && trimmedStatus.isNotEmpty) {
+        request = request.eq('status', trimmedStatus);
+      }
+
+      final response = await request.order('created_at', ascending: false);
+      return (response as List<dynamic>)
+          .map(
+            (item) => Report.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList();
+    } on PostgrestException {
+      throw Exception('Gagal memuat riwayat laporan Anda dari server.');
+    } catch (error) {
+      if (error is Exception &&
+          error.toString().contains('Sesi pengguna tidak ditemukan')) {
+        rethrow;
+      }
+      throw Exception(
+        'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.',
+      );
+    }
+  }
 
   /// Mengambil detail satu laporan berdasarkan [reportId] dari tabel `reports`.
   Future<Report?> fetchReportById(String reportId) async {
@@ -63,8 +171,10 @@ class ReportRepository {
           'petugas_id': raw['officer_id'] ?? raw['petugas_id'] ?? '',
           'previous_status':
               raw['previous_status'] ?? raw['status_before'] ?? '',
-          'new_status':
-              raw['status_after'] ?? raw['new_status'] ?? raw['status_to'] ?? 'Diproses',
+          'new_status': raw['status_after'] ??
+              raw['new_status'] ??
+              raw['status_to'] ??
+              'Diproses',
           'note': raw['notes'] ?? raw['note'] ?? '',
         };
         return ReportFollowup.fromJson(normalized);
@@ -267,4 +377,202 @@ class ReportRepository {
         .from(AppConstants.reportImagesBucket)
         .getPublicUrl(storagePath);
   }
+
+  Future<Report> submitOfflineDraft(OfflineDraft draft) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw Exception(
+        'Sesi pengguna berakhir. Silakan login kembali untuk mengirim draf.',
+      );
+    }
+
+    final localPath = draft.localImagePath.trim();
+    if (localPath.isEmpty) {
+      throw Exception('Path foto draf tidak tersedia.');
+    }
+
+    final localFile = File(localPath);
+    if (!await localFile.exists()) {
+      throw Exception('File foto lokal tidak ditemukan di perangkat.');
+    }
+
+    try {
+      final compressedFile = await _compressImage(
+        localFile,
+        prefix: 'cekjalan_issue',
+      );
+      final imageUrl = await _uploadImageToBucket(
+        file: compressedFile,
+        folder: 'issues',
+        keyPrefix: user.id,
+      );
+
+      final payload = <String, dynamic>{
+        'reporter_id': user.id,
+        'title': draft.title.trim(),
+        'description': draft.description.trim(),
+        'category': draft.category,
+        'severity': draft.severity,
+        'status': 'Menunggu',
+        'image_url': imageUrl,
+        'latitude': draft.latitude,
+        'longitude': draft.longitude,
+        if (draft.addressLabel != null &&
+            draft.addressLabel!.trim().isNotEmpty)
+          'address_label': draft.addressLabel!.trim(),
+        if (draft.cvSuggestedCategory != null &&
+            draft.cvSuggestedCategory!.trim().isNotEmpty)
+          'cv_suggested_category': draft.cvSuggestedCategory!.trim(),
+        if (draft.isCvCorrected) 'is_cv_corrected': draft.isCvCorrected,
+      };
+
+      final inserted = await _insertReportRecord(payload);
+      final normalized = <String, dynamic>{
+        ...inserted,
+        'user_id': inserted['user_id'] ?? inserted['reporter_id'] ?? user.id,
+      };
+      return Report.fromJson(normalized);
+    } on SocketException {
+      throw Exception(
+        'Tidak ada koneksi internet. Draf tetap disimpan di perangkat.',
+      );
+    } on StorageException catch (error) {
+      throw Exception('Gagal mengunggah foto laporan: ${error.message}');
+    } on PostgrestException catch (error) {
+      throw Exception('Gagal mengirim data laporan: ${error.message}');
+    } catch (error) {
+      final text = error.toString().toLowerCase();
+      if (text.contains('socketexception') ||
+          text.contains('failed host lookup') ||
+          text.contains('network is unreachable') ||
+          text.contains('connection refused') ||
+          text.contains('connection timed out') ||
+          text.contains('clientexception')) {
+        throw Exception(
+          'Tidak ada koneksi internet. Draf tetap disimpan di perangkat.',
+        );
+      }
+      if (error is Exception) {
+        rethrow;
+      }
+      throw Exception('Gagal mengirim draf laporan: $error');
+    }
+  }
+  Future<File> _compressImage(
+    File sourceFile, {
+    required String prefix,
+  }) async {
+    final helperFile = await ImageCompressor.compress(sourceFile);
+    final timestamp = DateTime.now().millisecondsSinceEpoch;
+    final targetPath = p.join(
+      Directory.systemTemp.path,
+      '${prefix}_$timestamp.jpg',
+    );
+
+    try {
+      final firstPass = await FlutterImageCompress.compressAndGetFile(
+        helperFile.path,
+        targetPath,
+        minWidth: 1280,
+        minHeight: 1280,
+        quality: 75,
+        format: CompressFormat.jpeg,
+      );
+
+      if (firstPass == null) {
+        return helperFile;
+      }
+
+      var resultFile = File(firstPass.path);
+      if (await resultFile.length() > 1024 * 1024) {
+        final secondTargetPath = p.join(
+          Directory.systemTemp.path,
+          '${prefix}_${timestamp}_q55.jpg',
+        );
+        final secondPass = await FlutterImageCompress.compressAndGetFile(
+          resultFile.path,
+          secondTargetPath,
+          minWidth: 1024,
+          minHeight: 1024,
+          quality: 55,
+          format: CompressFormat.jpeg,
+        );
+        if (secondPass != null) {
+          resultFile = File(secondPass.path);
+        }
+      }
+      return resultFile;
+    } catch (_) {
+      return helperFile;
+    }
+  }
+  Future<String> _uploadImageToBucket({
+    required File file,
+    required String folder,
+    required String keyPrefix,
+  }) async {
+    final ext = p.extension(file.path).toLowerCase();
+    final isPng = ext == '.png';
+    final fileExt = isPng ? '.png' : '.jpg';
+    final contentType = isPng ? 'image/png' : 'image/jpeg';
+    final storagePath =
+        '$folder/${keyPrefix}_${DateTime.now().millisecondsSinceEpoch}$fileExt';
+
+    await _client.storage.from(AppConstants.reportImagesBucket).upload(
+          storagePath,
+          file,
+          fileOptions: FileOptions(
+            contentType: contentType,
+            upsert: false,
+          ),
+        );
+
+    return _client.storage
+        .from(AppConstants.reportImagesBucket)
+        .getPublicUrl(storagePath);
+  }
+  Future<Map<String, dynamic>> _insertReportRecord(
+    Map<String, dynamic> initialPayload,
+  ) async {
+    var payload = Map<String, dynamic>.from(initialPayload);
+    const optionalColumns = <String>[
+      'address_label',
+      'cv_suggested_category',
+      'is_cv_corrected',
+    ];
+
+    for (var attempt = 0; attempt < 5; attempt++) {
+      try {
+        final inserted =
+            await _client.from('reports').insert(payload).select().single();
+        return Map<String, dynamic>.from(inserted);
+      } on PostgrestException catch (error) {
+        final msg = error.message.toLowerCase();
+        var updated = false;
+
+        if (payload.containsKey('reporter_id') && msg.contains('reporter_id')) {
+          final value = payload.remove('reporter_id');
+          payload['user_id'] = value;
+          updated = true;
+        } else {
+          for (final col in optionalColumns) {
+            if (payload.containsKey(col) && msg.contains(col)) {
+              payload.remove(col);
+              updated = true;
+              break;
+            }
+          }
+        }
+
+        if (!updated) {
+          rethrow;
+        }
+      }
+    }
+
+    final inserted =
+        await _client.from('reports').insert(payload).select().single();
+    return Map<String, dynamic>.from(inserted);
+  }
+  // TEMPEL KEMBALI method `submitOfflineDraft` (dan helper-nya jika ada) dari commit Wila di sini.
 }
