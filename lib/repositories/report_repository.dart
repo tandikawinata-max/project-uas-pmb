@@ -13,6 +13,21 @@ import '../models/report_followup.dart';
 
 typedef _JsonMap = Map<String, dynamic>;
 
+/// Informasi ringkas pelapor non-sensitif untuk membantu verifikasi oleh Petugas.
+class ReporterSummary {
+  final String id;
+  final String displayName;
+  final String role;
+  final DateTime? registeredAt;
+
+  const ReporterSummary({
+    required this.id,
+    required this.displayName,
+    required this.role,
+    this.registeredAt,
+  });
+}
+
 /// Exception khusus saat pengiriman laporan gagal karena perangkat offline / gangguan jaringan.
 class ReportNetworkException implements Exception {
   final String message;
@@ -68,11 +83,14 @@ class ReportRepository {
       }
 
       final response = await request.order('created_at', ascending: false);
-      return (response as List<dynamic>)
-          .map(
-            (item) => Report.fromJson(Map<String, dynamic>.from(item as Map)),
-          )
-          .toList();
+      return (response as List<dynamic>).map((item) {
+        final raw = Map<String, dynamic>.from(item as Map);
+        final normalized = <String, dynamic>{
+          ...raw,
+          'user_id': raw['user_id'] ?? raw['reporter_id'] ?? '',
+        };
+        return Report.fromJson(normalized);
+      }).toList();
     } on PostgrestException {
       throw Exception('Gagal memuat data laporan dari server.');
     } catch (_) {
@@ -140,11 +158,14 @@ class ReportRepository {
       }
 
       final response = await request.order('created_at', ascending: false);
-      return (response as List<dynamic>)
-          .map(
-            (item) => Report.fromJson(Map<String, dynamic>.from(item as Map)),
-          )
-          .toList();
+      return (response as List<dynamic>).map((item) {
+        final raw = Map<String, dynamic>.from(item as Map);
+        final normalized = <String, dynamic>{
+          ...raw,
+          'user_id': raw['user_id'] ?? raw['reporter_id'] ?? '',
+        };
+        return Report.fromJson(normalized);
+      }).toList();
     } on PostgrestException {
       throw Exception('Gagal memuat riwayat laporan Anda dari server.');
     } catch (error) {
@@ -175,7 +196,12 @@ class ReportRepository {
       if (response == null) {
         return null;
       }
-      return Report.fromJson(Map<String, dynamic>.from(response));
+      final raw = Map<String, dynamic>.from(response);
+      final normalized = <String, dynamic>{
+        ...raw,
+        'user_id': raw['user_id'] ?? raw['reporter_id'] ?? '',
+      };
+      return Report.fromJson(normalized);
     } on PostgrestException catch (error) {
       throw Exception('Gagal memuat detail laporan: ${error.message}');
     } catch (error) {
@@ -240,6 +266,63 @@ class ReportRepository {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Mengambil identitas ringkas pelapor (hanya field non-sensitif) dari tabel `profiles`.
+  /// Mengembalikan `null` secara aman apabila profil tidak ditemukan atau kolom terbatas.
+  Future<ReporterSummary?> fetchReporterSummary(String reporterId) async {
+    final trimmedId = reporterId.trim();
+    if (trimmedId.isEmpty) {
+      return null;
+    }
+
+    Map<String, dynamic>? rawProfile;
+    try {
+      final response = await _client
+          .from('profiles')
+          .select('id, full_name, role, created_at')
+          .eq('id', trimmedId)
+          .maybeSingle();
+      if (response != null) {
+        rawProfile = Map<String, dynamic>.from(response);
+      }
+    } on PostgrestException {
+      try {
+        final fallbackResponse = await _client
+            .from('profiles')
+            .select()
+            .eq('id', trimmedId)
+            .maybeSingle();
+        if (fallbackResponse != null) {
+          rawProfile = Map<String, dynamic>.from(fallbackResponse);
+        }
+      } catch (_) {
+        return null;
+      }
+    } catch (_) {
+      return null;
+    }
+
+    if (rawProfile == null) {
+      return null;
+    }
+
+    final rawName =
+        (rawProfile['full_name'] ?? rawProfile['name'] ?? '').toString().trim();
+    final rawRole = (rawProfile['role'] ?? 'Pelapor').toString().trim();
+    final normalizedRole = rawRole.isEmpty
+        ? 'Pelapor'
+        : '${rawRole[0].toUpperCase()}${rawRole.substring(1)}';
+    final registeredAt = rawProfile['created_at'] != null
+        ? DateTime.tryParse(rawProfile['created_at'].toString())
+        : null;
+
+    return ReporterSummary(
+      id: (rawProfile['id'] ?? trimmedId).toString(),
+      displayName: rawName.isNotEmpty ? rawName : 'Pelapor Terdaftar',
+      role: normalizedRole,
+      registeredAt: registeredAt,
+    );
   }
 
   /// Mengirim tindak lanjut petugas: kompresi & unggah foto bukti ke `report-images/proofs/`,

@@ -7,6 +7,7 @@ import '../../models/report.dart';
 import '../../models/report_followup.dart';
 import '../../providers/report_detail_provider.dart';
 import '../../repositories/location_repository.dart';
+import '../../repositories/report_repository.dart';
 import '../../widgets/app_state_widget.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/status_badge.dart';
@@ -239,6 +240,13 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
               onOpenLocationSettings: () =>
                   provider.openDistanceLocationSettings(),
             ),
+            if (provider.isPetugas) ...[
+              const SizedBox(height: AppTheme.standardPadding),
+              _ReporterInfoSection(
+                report: report,
+                reporterSummary: provider.reporterSummary,
+              ),
+            ],
             if (report.status == 'Selesai') ...[
               const SizedBox(height: AppTheme.standardPadding),
               _ProofSection(
@@ -645,6 +653,225 @@ class _LocationSection extends StatelessWidget {
     }
 
     return const SizedBox.shrink();
+  }
+}
+
+class _ReporterInfoSection extends StatelessWidget {
+  final Report report;
+  final ReporterSummary? reporterSummary;
+
+  const _ReporterInfoSection({
+    required this.report,
+    required this.reporterSummary,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final hasProfile = reporterSummary != null;
+    final reporterName = reporterSummary?.displayName.trim().isNotEmpty == true
+        ? reporterSummary!.displayName.trim()
+        : 'Pelapor Terdaftar (Profil belum lengkap)';
+    final reporterRole = reporterSummary?.role.trim().isNotEmpty == true
+        ? reporterSummary!.role.trim()
+        : 'Pelapor';
+    final reporterId = report.userId.trim().isNotEmpty
+        ? report.userId.trim()
+        : (reporterSummary?.id.trim().isNotEmpty == true
+            ? reporterSummary!.id.trim()
+            : 'Tidak tersedia');
+
+    final hasValidCoords = report.latitude.isFinite &&
+        report.longitude.isFinite &&
+        (report.latitude != 0.0 || report.longitude != 0.0);
+    final hasPhoto = report.imageUrl.trim().isNotEmpty;
+    final cvVerificationText = report.isCvCorrected
+        ? 'Kategori dikoreksi manual oleh pelapor'
+        : (report.cvSuggestedCategory != null &&
+                report.cvSuggestedCategory!.trim().isNotEmpty)
+            ? 'Sesuai klasifikasi awal AI (${_categoryLabel(report.cvSuggestedCategory!)})'
+            : 'Dikirim tanpa pemindaian AI';
+
+    final badgeColor =
+        hasProfile ? AppColors.statusSelesai : AppColors.statusMenunggu;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppTheme.standardPadding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.badge_outlined,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Informasi Pelapor',
+                    style: textTheme.titleMedium,
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: badgeColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: badgeColor.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Text(
+                    hasProfile ? 'Akun Terverifikasi' : 'Profil Terbatas',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: badgeColor,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _ReporterInfoRow(
+              icon: Icons.person_outline_rounded,
+              label: 'Nama Pelapor',
+              value: reporterName,
+            ),
+            const SizedBox(height: 8),
+            _ReporterInfoRow(
+              icon: Icons.verified_user_outlined,
+              label: 'Peran Akun',
+              value: reporterRole,
+            ),
+            const SizedBox(height: 8),
+            _ReporterInfoRow(
+              icon: Icons.fingerprint_rounded,
+              label: 'ID Pelapor',
+              value: reporterId,
+            ),
+            if (reporterSummary?.registeredAt != null) ...[
+              const SizedBox(height: 8),
+              _ReporterInfoRow(
+                icon: Icons.event_available_outlined,
+                label: 'Terdaftar Sejak',
+                value: _formatDateTime(reporterSummary!.registeredAt!),
+              ),
+            ],
+            const Divider(height: 22, color: AppColors.border),
+            Text(
+              'Catatan Validasi Keaslian',
+              style: textTheme.bodySmall?.copyWith(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            _VerificationChecklistItem(
+              isOk: hasPhoto,
+              text: hasPhoto
+                  ? 'Foto kondisi lapangan terlampir'
+                  : 'Foto kondisi lapangan tidak tersedia',
+            ),
+            const SizedBox(height: 6),
+            _VerificationChecklistItem(
+              isOk: hasValidCoords,
+              text: hasValidCoords
+                  ? 'Koordinat GPS laporan tercatat'
+                  : 'Koordinat GPS perlu diperiksa ulang',
+            ),
+            const SizedBox(height: 6),
+            _VerificationChecklistItem(
+              isOk: true,
+              text: cvVerificationText,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReporterInfoRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+
+  const _ReporterInfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 16, color: AppColors.textMuted),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 112,
+          child: Text(
+            label,
+            style: textTheme.bodySmall?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: textTheme.bodyMedium?.copyWith(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _VerificationChecklistItem extends StatelessWidget {
+  final bool isOk;
+  final String text;
+
+  const _VerificationChecklistItem({
+    required this.isOk,
+    required this.text,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = isOk ? AppColors.statusSelesai : AppColors.severitySedang;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          isOk ? Icons.check_circle_outline_rounded : Icons.info_outline_rounded,
+          size: 16,
+          color: tone,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.textPrimary,
+                ),
+          ),
+        ),
+      ],
+    );
   }
 }
 
