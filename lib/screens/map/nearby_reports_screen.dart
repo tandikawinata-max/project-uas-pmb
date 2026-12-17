@@ -70,6 +70,13 @@ class _NearbyReportsScreenState extends State<NearbyReportsScreen> {
             },
           ),
           IconButton(
+            tooltip: 'Ringkasan Statistik Area',
+            icon: const Icon(Icons.bar_chart_rounded),
+            onPressed: () {
+              Navigator.pushNamed(context, '/area-summary');
+            },
+          ),
+          IconButton(
             tooltip: 'Perbarui Lokasi & Daftar',
             icon: const Icon(Icons.refresh_rounded),
             onPressed: mapProvider.isLoadingNearby ? null : _reloadNearby,

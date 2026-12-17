@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../models/area_summary.dart';
 import '../models/report.dart';
 import '../repositories/location_repository.dart';
 import '../repositories/report_repository.dart';
@@ -48,6 +49,12 @@ class MapProvider extends ChangeNotifier {
   String? _nearbyErrorMessage;
   LocationFailureType? _nearbyLocationFailureType;
   double? _maxRadiusMeters;
+
+  // --- State Ringkasan Statistik Area (T12) ---
+  AreaSummary? _areaSummary;
+  bool _isLoadingSummary = false;
+  String? _summaryErrorMessage;
+  DateTime? _summaryLastUpdatedAt;
 
   List<Report> get allReports => List.unmodifiable(_reports);
 
@@ -102,6 +109,15 @@ class MapProvider extends ChangeNotifier {
       _nearbyLocationFailureType;
   double? get maxRadiusMeters => _maxRadiusMeters;
   bool get hasNearbyLocationError => _nearbyLocationFailureType != null;
+
+  AreaSummary? get areaSummary => _areaSummary;
+  bool get isLoadingSummary => _isLoadingSummary;
+  String? get summaryErrorMessage => _summaryErrorMessage;
+  DateTime? get summaryLastUpdatedAt => _summaryLastUpdatedAt;
+  bool get isSummaryEmpty =>
+      !_isLoadingSummary &&
+      _summaryErrorMessage == null &&
+      (_areaSummary == null || _areaSummary!.isEmpty);
 
   bool get hasActiveFilter =>
       _selectedStatus != null ||
@@ -275,6 +291,35 @@ class MapProvider extends ChangeNotifier {
       return '${km.toStringAsFixed(1)} km';
     }
     return '${km.round()} km';
+  }
+
+  // ==================== AREA SUMMARY (T12) ====================
+
+  /// Memuat ringkasan agregasi laporan untuk kategori, keparahan, dan status.
+  Future<void> loadAreaSummary({bool refresh = false}) async {
+    if (_isLoadingSummary && !refresh) {
+      return;
+    }
+
+    _isLoadingSummary = true;
+    _summaryErrorMessage = null;
+    _safeNotify();
+
+    try {
+      final summary = await _reportRepository.fetchAreaSummary();
+      _areaSummary = summary;
+      _summaryLastUpdatedAt = DateTime.now();
+    } catch (error) {
+      _summaryErrorMessage = _cleanError(error);
+    } finally {
+      _isLoadingSummary = false;
+      _safeNotify();
+    }
+  }
+
+  /// Memuat ulang ringkasan statistik area (pull-to-refresh / tombol refresh).
+  Future<void> refreshAreaSummary() {
+    return loadAreaSummary(refresh: true);
   }
 
   /// Memilih laporan saat marker ditekan untuk menampilkan preview singkat.

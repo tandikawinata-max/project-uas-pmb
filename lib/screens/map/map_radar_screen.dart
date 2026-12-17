@@ -161,6 +161,13 @@ class _MapRadarScreenState extends State<MapRadarScreen> {
             },
           ),
           IconButton(
+            tooltip: 'Ringkasan Statistik Area',
+            icon: const Icon(Icons.bar_chart_rounded),
+            onPressed: () {
+              Navigator.pushNamed(context, '/area-summary');
+            },
+          ),
+          IconButton(
             tooltip: 'Muat Ulang Peta',
             icon: const Icon(Icons.refresh_rounded),
             onPressed: mapProvider.isLoading ? null : _refreshReports,
