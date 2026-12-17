@@ -6,7 +6,9 @@ import '../../core/app_theme.dart';
 import '../../core/constants/app_constants.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/feed_provider.dart';
+import '../../repositories/location_repository.dart';
 import '../../widgets/app_state_widget.dart';
+import '../../widgets/primary_button.dart';
 import '../../widgets/report_card.dart';
 
 /// Halaman beranda yang menampilkan feed laporan infrastruktur jalan terbaru.
@@ -23,7 +25,13 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<FeedProvider>().loadLatestReports();
+      final isPetugas = (context.read<AuthProvider>().currentUser?.role ?? '')
+              .trim()
+              .toLowerCase() ==
+          'petugas';
+      context.read<FeedProvider>().loadLatestReports(
+            sortByNearestGps: isPetugas,
+          );
     });
   }
 
@@ -110,7 +118,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             feedProvider: feedProvider,
           ),
           Expanded(
-            child: _buildFeedBody(feedProvider),
+            child: _buildFeedBody(feedProvider, isPetugas: isPetugas),
           ),
         ],
       ),
@@ -358,6 +366,15 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                     color: AppColors.primary,
                   ),
                 ),
+                const SizedBox(height: 2),
+                Text(
+                  feedProvider.petugasLocation != null
+                      ? 'Diurutkan dari lokasi GPS terdekat Anda'
+                      : 'Aktifkan GPS untuk urutan jarak terdekat',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
               ],
             ),
           ),
@@ -366,19 +383,41 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     );
   }
 
-  Widget _buildFeedBody(FeedProvider feedProvider) {
+  Widget _buildFeedBody(
+    FeedProvider feedProvider, {
+    required bool isPetugas,
+  }) {
     final reports = feedProvider.reports;
     final hasFilter = feedProvider.selectedCategory != null ||
         feedProvider.selectedStatus != null;
 
     if (feedProvider.isLoading && reports.isEmpty) {
-      return const AppLoadingView(message: 'Memuat laporan terbaru...');
+      return AppLoadingView(
+        message: isPetugas
+            ? 'Mengambil posisi GPS & mengurutkan laporan terdekat...'
+            : 'Memuat laporan terbaru...',
+      );
+    }
+
+    if (isPetugas && feedProvider.locationErrorMessage != null) {
+      return _PetugasGpsRequiredView(
+        failureType:
+            feedProvider.locationFailureType ?? LocationFailureType.unknown,
+        message: feedProvider.locationErrorMessage!,
+        onOpenSettings: () =>
+            context.read<FeedProvider>().openLocationSettingsForFeed(),
+        onRetry: () => context
+            .read<FeedProvider>()
+            .loadLatestReports(sortByNearestGps: true),
+      );
     }
 
     if (feedProvider.errorMessage != null && reports.isEmpty) {
       return AppErrorView(
         message: feedProvider.errorMessage!,
-        onRetry: () => context.read<FeedProvider>().loadLatestReports(),
+        onRetry: () => context
+            .read<FeedProvider>()
+            .loadLatestReports(sortByNearestGps: isPetugas),
       );
     }
 
@@ -395,14 +434,16 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           if (hasFilter) {
             provider.clearFeedFilters();
           } else {
-            provider.loadLatestReports();
+            provider.loadLatestReports(sortByNearestGps: isPetugas);
           }
         },
       );
     }
 
     return RefreshIndicator(
-      onRefresh: () => context.read<FeedProvider>().refreshReports(),
+      onRefresh: () => context
+          .read<FeedProvider>()
+          .refreshReports(sortByNearestGps: isPetugas),
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(
@@ -417,15 +458,163 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           final report = reports[index];
           return ReportCard(
             report: report,
-            onTap: () {
-              Navigator.pushNamed(
+            distanceLabel: isPetugas
+                ? feedProvider.formattedDistanceForReport(report.id)
+                : null,
+            onTap: () async {
+              await Navigator.pushNamed(
                 context,
                 '/report-detail',
                 arguments: report.id,
               );
+              if (!context.mounted) return;
+              context
+                  .read<FeedProvider>()
+                  .refreshReports(sortByNearestGps: isPetugas);
             },
           );
         },
+      ),
+    );
+  }
+}
+
+class _PetugasGpsRequiredView extends StatelessWidget {
+  final LocationFailureType failureType;
+  final String message;
+  final VoidCallback onOpenSettings;
+  final VoidCallback onRetry;
+
+  const _PetugasGpsRequiredView({
+    required this.failureType,
+    required this.message,
+    required this.onOpenSettings,
+    required this.onRetry,
+  });
+
+  bool get _canOpenSettings =>
+      failureType == LocationFailureType.serviceDisabled ||
+      failureType == LocationFailureType.permissionDeniedForever;
+
+  String get _title {
+    switch (failureType) {
+      case LocationFailureType.serviceDisabled:
+        return 'GPS Wajib Aktif untuk Petugas';
+      case LocationFailureType.permissionDenied:
+        return 'Izin Lokasi Diperlukan';
+      case LocationFailureType.permissionDeniedForever:
+        return 'Izin Lokasi Ditolak Permanen';
+      case LocationFailureType.timeout:
+        return 'Sinyal GPS Timeout';
+      case LocationFailureType.unknown:
+        return 'Lokasi GPS Belum Tersedia';
+    }
+  }
+
+  List<String> get _steps {
+    switch (failureType) {
+      case LocationFailureType.serviceDisabled:
+        return const [
+          'Aktifkan Lokasi (GPS) di pengaturan perangkat atau Quick Settings.',
+          'Tekan Coba Lagi agar daftar laporan diurutkan dari posisi terdekat Anda.',
+        ];
+      case LocationFailureType.permissionDeniedForever:
+        return const [
+          'Tekan Buka Pengaturan Aplikasi lalu pilih Izin > Lokasi.',
+          'Pilih "Izinkan saat aplikasi digunakan", lalu tekan Coba Lagi.',
+        ];
+      default:
+        return const [
+          'Pastikan GPS aktif dan izinkan akses lokasi untuk CekJalan.',
+          'Tekan tombol Coba Lagi untuk memuat daftar laporan terdekat.',
+        ];
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppTheme.standardPadding * 1.5),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.location_off_rounded,
+                size: 52,
+                color: AppColors.severityBahaya,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                _title,
+                style: textTheme.titleLarge,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                message,
+                style: textTheme.bodyMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: AppTheme.standardPadding),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Panduan Aktivasi Lokasi:',
+                      style: textTheme.titleMedium?.copyWith(fontSize: 14),
+                    ),
+                    const SizedBox(height: 8),
+                    ..._steps.asMap().entries.map((entry) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          '${entry.key + 1}. ${entry.value}',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppTheme.standardPadding),
+              if (_canOpenSettings) ...[
+                PrimaryButton(
+                  label: failureType == LocationFailureType.serviceDisabled
+                      ? 'Buka Pengaturan GPS'
+                      : 'Buka Pengaturan Aplikasi',
+                  icon: Icons.settings_outlined,
+                  onPressed: onOpenSettings,
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: onRetry,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Coba Lagi'),
+                ),
+              ] else
+                PrimaryButton(
+                  label: 'Coba Lagi',
+                  icon: Icons.refresh_rounded,
+                  onPressed: onRetry,
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

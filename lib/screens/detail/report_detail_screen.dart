@@ -6,6 +6,7 @@ import '../../core/app_theme.dart';
 import '../../models/report.dart';
 import '../../models/report_followup.dart';
 import '../../providers/report_detail_provider.dart';
+import '../../repositories/location_repository.dart';
 import '../../widgets/app_state_widget.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/status_badge.dart';
@@ -227,7 +228,17 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
             const SizedBox(height: AppTheme.standardPadding),
             _DescriptionSection(description: report.description),
             const SizedBox(height: AppTheme.standardPadding),
-            _LocationSection(report: report),
+            _LocationSection(
+              report: report,
+              isPetugas: provider.isPetugas,
+              isCalculatingDistance: provider.isCalculatingDistance,
+              formattedDistance: provider.formattedDistanceFromPetugas,
+              distanceErrorMessage: provider.distanceErrorMessage,
+              distanceFailureType: provider.distanceFailureType,
+              onRetryDistance: () => provider.computePetugasDistance(),
+              onOpenLocationSettings: () =>
+                  provider.openDistanceLocationSettings(),
+            ),
             if (report.status == 'Selesai') ...[
               const SizedBox(height: AppTheme.standardPadding),
               _ProofSection(
@@ -382,8 +393,28 @@ class _DescriptionSection extends StatelessWidget {
 
 class _LocationSection extends StatelessWidget {
   final Report report;
+  final bool isPetugas;
+  final bool isCalculatingDistance;
+  final String? formattedDistance;
+  final String? distanceErrorMessage;
+  final LocationFailureType? distanceFailureType;
+  final VoidCallback? onRetryDistance;
+  final VoidCallback? onOpenLocationSettings;
 
-  const _LocationSection({required this.report});
+  const _LocationSection({
+    required this.report,
+    this.isPetugas = false,
+    this.isCalculatingDistance = false,
+    this.formattedDistance,
+    this.distanceErrorMessage,
+    this.distanceFailureType,
+    this.onRetryDistance,
+    this.onOpenLocationSettings,
+  });
+
+  bool get _canOpenSettings =>
+      distanceFailureType == LocationFailureType.serviceDisabled ||
+      distanceFailureType == LocationFailureType.permissionDeniedForever;
 
   @override
   Widget build(BuildContext context) {
@@ -446,10 +477,174 @@ class _LocationSection extends StatelessWidget {
                 ],
               ),
             ),
+            if (isPetugas) ...[
+              const SizedBox(height: 10),
+              _buildPetugasDistanceBox(context, textTheme),
+            ],
           ],
         ),
       ),
     );
+  }
+
+  Widget _buildPetugasDistanceBox(BuildContext context, TextTheme textTheme) {
+    if (isCalculatingDistance) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+        ),
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Mengambil posisi GPS Anda untuk menghitung jarak...',
+                style: textTheme.bodySmall?.copyWith(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (formattedDistance != null) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.near_me_rounded,
+              size: 18,
+              color: AppColors.primary,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Jarak dari lokasi Anda: $formattedDistance',
+                style: textTheme.bodyMedium?.copyWith(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (onRetryDistance != null)
+              IconButton(
+                tooltip: 'Hitung ulang jarak',
+                onPressed: onRetryDistance,
+                icon: const Icon(
+                  Icons.refresh_rounded,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+              ),
+          ],
+        ),
+      );
+    }
+
+    if (distanceErrorMessage != null) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.severityBahaya.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: AppColors.severityBahaya.withValues(alpha: 0.35),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.location_off_rounded,
+                  size: 18,
+                  color: AppColors.severityBahaya,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Lokasi GPS Wajib Aktif untuk Petugas',
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: AppColors.severityBahaya,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        distanceErrorMessage!,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                if (_canOpenSettings && onOpenLocationSettings != null) ...[
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: onOpenLocationSettings,
+                      icon: const Icon(Icons.settings_outlined, size: 16),
+                      label: Text(
+                        distanceFailureType ==
+                                LocationFailureType.serviceDisabled
+                            ? 'Aktifkan GPS'
+                            : 'Pengaturan Izin',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                if (onRetryDistance != null)
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: onRetryDistance,
+                      icon: const Icon(Icons.refresh_rounded, size: 16),
+                      label: const Text('Hitung Ulang'),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    return const SizedBox.shrink();
   }
 }
 

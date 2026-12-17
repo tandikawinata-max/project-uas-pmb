@@ -1,16 +1,24 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/report.dart';
 import '../models/report_followup.dart';
+import '../repositories/location_repository.dart';
 import '../repositories/report_repository.dart';
 
 /// Provider state detail laporan dan riwayat catatan tindak lanjut.
 class ReportDetailProvider extends ChangeNotifier {
   final ReportRepository _repository;
+  final LocationRepository _locationRepository;
 
-  ReportDetailProvider({ReportRepository? repository})
-      : _repository = repository ?? ReportRepository();
+  ReportDetailProvider({
+    ReportRepository? repository,
+    LocationRepository? locationRepository,
+  })  : _repository = repository ?? ReportRepository(),
+        _locationRepository = locationRepository ?? LocationRepository();
 
+  bool _isDisposed = false;
   bool _isLoading = false;
   String? _errorMessage;
   Report? _report;
@@ -18,12 +26,45 @@ class ReportDetailProvider extends ChangeNotifier {
   bool _isPetugas = false;
   String? _currentReportId;
 
+  // --- State Jarak Lokasi Petugas ---
+  double? _distanceFromPetugasMeters;
+  bool _isCalculatingDistance = false;
+  String? _distanceErrorMessage;
+  LocationFailureType? _distanceFailureType;
+
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   Report? get report => _report;
   List<ReportFollowup> get followups => _followups;
   bool get isPetugas => _isPetugas;
   String? get currentReportId => _currentReportId;
+
+  double? get distanceFromPetugasMeters => _distanceFromPetugasMeters;
+  bool get isCalculatingDistance => _isCalculatingDistance;
+  String? get distanceErrorMessage => _distanceErrorMessage;
+  LocationFailureType? get distanceFailureType => _distanceFailureType;
+  bool get hasDistanceLocationError => _distanceFailureType != null;
+
+  String? get formattedDistanceFromPetugas {
+    final meters = _distanceFromPetugasMeters;
+    if (meters == null || !meters.isFinite || meters < 0) {
+      return null;
+    }
+    if (meters < 1000) {
+      return '${meters.round()} m';
+    }
+    final km = meters / 1000;
+    if (km >= 10 || (km * 10).round() % 10 == 0) {
+      return '${km.toStringAsFixed(0)} km';
+    }
+    return '${km.toStringAsFixed(1)} km';
+  }
+
+  void _safeNotify() {
+    if (!_isDisposed) {
+      notifyListeners();
+    }
+  }
 
   /// URL foto bukti perbaikan yang ditampilkan saat status laporan `Selesai`.
   String? get effectiveProofImageUrl {
@@ -52,9 +93,10 @@ class ReportDetailProvider extends ChangeNotifier {
       _report = null;
       _followups = const <ReportFollowup>[];
       _isPetugas = false;
+      _resetDistanceState();
       _errorMessage = null;
       _isLoading = false;
-      notifyListeners();
+      _safeNotify();
       return;
     }
 
@@ -62,12 +104,13 @@ class ReportDetailProvider extends ChangeNotifier {
       _report = null;
       _followups = const <ReportFollowup>[];
       _isPetugas = false;
+      _resetDistanceState();
     }
 
     _currentReportId = trimmedId;
     _isLoading = true;
     _errorMessage = null;
-    notifyListeners();
+    _safeNotify();
 
     try {
       final reportFuture = _repository.fetchReportById(trimmedId);
@@ -79,6 +122,7 @@ class ReportDetailProvider extends ChangeNotifier {
         _report = null;
         _followups = const <ReportFollowup>[];
         _isPetugas = false;
+        _resetDistanceState();
         return;
       }
 
@@ -92,7 +136,72 @@ class ReportDetailProvider extends ChangeNotifier {
       _errorMessage = _cleanErrorMessage(error);
     } finally {
       _isLoading = false;
-      notifyListeners();
+      _safeNotify();
+    }
+
+    if (_isPetugas && _report != null && _errorMessage == null) {
+      unawaited(computePetugasDistance());
+    }
+  }
+
+  void _resetDistanceState() {
+    _distanceFromPetugasMeters = null;
+    _isCalculatingDistance = false;
+    _distanceErrorMessage = null;
+    _distanceFailureType = null;
+  }
+
+  /// Mengambil lokasi GPS Petugas saat ini dan menghitung estimasi jarak ke laporan.
+  Future<void> computePetugasDistance() async {
+    final targetReport = _report;
+    if (!_isPetugas || targetReport == null || _isCalculatingDistance) {
+      return;
+    }
+
+    if (!targetReport.latitude.isFinite || !targetReport.longitude.isFinite) {
+      _distanceFromPetugasMeters = null;
+      _distanceErrorMessage = 'Koordinat laporan tidak valid untuk dihitung.';
+      _distanceFailureType = null;
+      _safeNotify();
+      return;
+    }
+
+    _isCalculatingDistance = true;
+    _distanceErrorMessage = null;
+    _distanceFailureType = null;
+    _safeNotify();
+
+    try {
+      final coords = await _locationRepository.getCurrentLocation();
+      _distanceFromPetugasMeters = _locationRepository.calculateDistanceMeters(
+        startLatitude: coords.latitude,
+        startLongitude: coords.longitude,
+        endLatitude: targetReport.latitude,
+        endLongitude: targetReport.longitude,
+      );
+    } on LocationException catch (error) {
+      _distanceFromPetugasMeters = null;
+      _distanceErrorMessage = error.message;
+      _distanceFailureType = error.type;
+    } catch (_) {
+      _distanceFromPetugasMeters = null;
+      _distanceErrorMessage =
+          'Gagal menghitung jarak dari lokasi GPS Anda. Pastikan GPS aktif.';
+      _distanceFailureType = LocationFailureType.unknown;
+    } finally {
+      _isCalculatingDistance = false;
+      _safeNotify();
+    }
+  }
+
+  /// Membuka pengaturan GPS atau pengaturan izin aplikasi untuk peran Petugas.
+  Future<void> openDistanceLocationSettings() async {
+    if (_distanceFailureType == LocationFailureType.serviceDisabled) {
+      await _locationRepository.openLocationSettings();
+    } else if (_distanceFailureType ==
+            LocationFailureType.permissionDeniedForever ||
+        _distanceFailureType == LocationFailureType.permissionDenied) {
+      await _locationRepository.openAppSettings();
     }
   }
 
@@ -113,7 +222,14 @@ class ReportDetailProvider extends ChangeNotifier {
     _followups = const <ReportFollowup>[];
     _isPetugas = false;
     _currentReportId = null;
-    notifyListeners();
+    _resetDistanceState();
+    _safeNotify();
+  }
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    super.dispose();
   }
 
   String _cleanErrorMessage(Object error) {

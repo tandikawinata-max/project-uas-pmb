@@ -1,14 +1,19 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/report.dart';
+import '../repositories/location_repository.dart';
 import '../repositories/report_repository.dart';
 
 /// Provider state feed laporan terbaru, pencarian/filter, dan riwayat laporan saya.
 class FeedProvider extends ChangeNotifier {
   final ReportRepository _repository;
+  final LocationRepository _locationRepository;
 
-  FeedProvider({ReportRepository? repository})
-      : _repository = repository ?? ReportRepository();
+  FeedProvider({
+    ReportRepository? repository,
+    LocationRepository? locationRepository,
+  })  : _repository = repository ?? ReportRepository(),
+        _locationRepository = locationRepository ?? LocationRepository();
 
   bool _isDisposed = false;
 
@@ -20,12 +25,43 @@ class FeedProvider extends ChangeNotifier {
   String? _selectedStatus;
   int _pendingReportsCount = 0;
 
+  // --- State Urutan Jarak GPS Petugas ---
+  bool _isPetugasDistanceMode = false;
+  LocationCoordinates? _petugasLocation;
+  Map<String, double> _reportDistancesMeters = {};
+  LocationFailureType? _locationFailureType;
+  String? _locationErrorMessage;
+
   List<Report> get reports => List.unmodifiable(_reports);
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   String? get selectedCategory => _selectedCategory;
   String? get selectedStatus => _selectedStatus;
   int get pendingReportsCount => _pendingReportsCount;
+
+  bool get isPetugasDistanceMode => _isPetugasDistanceMode;
+  LocationCoordinates? get petugasLocation => _petugasLocation;
+  LocationFailureType? get locationFailureType => _locationFailureType;
+  String? get locationErrorMessage => _locationErrorMessage;
+  bool get hasLocationError => _locationFailureType != null;
+
+  double? distanceMetersForReport(String reportId) =>
+      _reportDistancesMeters[reportId];
+
+  String? formattedDistanceForReport(String reportId) {
+    final meters = _reportDistancesMeters[reportId];
+    if (meters == null || !meters.isFinite || meters < 0) {
+      return null;
+    }
+    if (meters < 1000) {
+      return '${meters.round()} m';
+    }
+    final km = meters / 1000;
+    if (km >= 10 || (km * 10).round() % 10 == 0) {
+      return '${km.toStringAsFixed(0)} km';
+    }
+    return '${km.toStringAsFixed(1)} km';
+  }
 
   // --- State Search & Filter ---
   List<Report> _searchResults = [];
@@ -82,23 +118,23 @@ class FeedProvider extends ChangeNotifier {
   // ==================== HOME FEED ====================
 
   /// Memuat daftar laporan untuk Home Feed sesuai filter cepat yang aktif.
-  Future<void> loadLatestReports() async {
+  /// Untuk peran Petugas ([sortByNearestGps] = true), GPS wajib aktif dan daftar
+  /// diurutkan dari jarak terdekat ke terjauh.
+  Future<void> loadLatestReports({bool? sortByNearestGps}) async {
     if (_isLoading) return;
+
+    if (sortByNearestGps != null) {
+      _isPetugasDistanceMode = sortByNearestGps;
+    }
 
     _isLoading = true;
     _errorMessage = null;
+    _locationFailureType = null;
+    _locationErrorMessage = null;
     _safeNotify();
 
     try {
-      final fetched = await _repository.fetchReports(
-        category: _selectedCategory,
-        status: _selectedStatus,
-      );
-      _reports = fetched;
-      if (_selectedCategory == null && _selectedStatus == null) {
-        _pendingReportsCount =
-            fetched.where((report) => report.status == 'Menunggu').length;
-      }
+      await _fetchAndSortFeed();
     } catch (error) {
       _errorMessage = _cleanError(error);
     } finally {
@@ -108,22 +144,102 @@ class FeedProvider extends ChangeNotifier {
   }
 
   /// Memuat ulang daftar laporan (pull-to-refresh).
-  Future<void> refreshReports() async {
+  Future<void> refreshReports({bool? sortByNearestGps}) async {
+    if (sortByNearestGps != null) {
+      _isPetugasDistanceMode = sortByNearestGps;
+    }
+
     _errorMessage = null;
+    _locationFailureType = null;
+    _locationErrorMessage = null;
     try {
-      final fetched = await _repository.fetchReports(
-        category: _selectedCategory,
-        status: _selectedStatus,
-      );
-      _reports = fetched;
-      if (_selectedCategory == null && _selectedStatus == null) {
-        _pendingReportsCount =
-            fetched.where((report) => report.status == 'Menunggu').length;
-      }
+      await _fetchAndSortFeed();
     } catch (error) {
       _errorMessage = _cleanError(error);
     } finally {
       _safeNotify();
+    }
+  }
+
+  Future<void> _fetchAndSortFeed() async {
+    if (_isPetugasDistanceMode) {
+      LocationCoordinates coords;
+      try {
+        coords = await _locationRepository.getCurrentLocation();
+      } on LocationException catch (error) {
+        _locationFailureType = error.type;
+        _locationErrorMessage = error.message;
+        _petugasLocation = null;
+        _reportDistancesMeters = {};
+        _reports = [];
+        return;
+      } catch (_) {
+        _locationFailureType = LocationFailureType.unknown;
+        _locationErrorMessage =
+            'Gagal mengambil koordinat GPS Petugas. Pastikan GPS aktif lalu coba lagi.';
+        _petugasLocation = null;
+        _reportDistancesMeters = {};
+        _reports = [];
+        return;
+      }
+
+      _petugasLocation = coords;
+
+      final fetched = await _repository.fetchReports(
+        category: _selectedCategory,
+        status: _selectedStatus,
+      );
+      if (_selectedCategory == null && _selectedStatus == null) {
+        _pendingReportsCount =
+            fetched.where((report) => report.status == 'Menunggu').length;
+      }
+
+      final distances = <String, double>{};
+      for (final report in fetched) {
+        if (report.latitude.isFinite && report.longitude.isFinite) {
+          distances[report.id] = _locationRepository.calculateDistanceMeters(
+            startLatitude: coords.latitude,
+            startLongitude: coords.longitude,
+            endLatitude: report.latitude,
+            endLongitude: report.longitude,
+          );
+        }
+      }
+
+      final sorted = List<Report>.from(fetched)
+        ..sort((a, b) {
+          final da = distances[a.id] ?? double.infinity;
+          final db = distances[b.id] ?? double.infinity;
+          return da.compareTo(db);
+        });
+
+      _reportDistancesMeters = distances;
+      _reports = sorted;
+      return;
+    }
+
+    _petugasLocation = null;
+    _reportDistancesMeters = {};
+
+    final fetched = await _repository.fetchReports(
+      category: _selectedCategory,
+      status: _selectedStatus,
+    );
+    _reports = fetched;
+    if (_selectedCategory == null && _selectedStatus == null) {
+      _pendingReportsCount =
+          fetched.where((report) => report.status == 'Menunggu').length;
+    }
+  }
+
+  /// Membuka pengaturan GPS atau pengaturan izin aplikasi dari Home Feed.
+  Future<void> openLocationSettingsForFeed() async {
+    if (_locationFailureType == LocationFailureType.serviceDisabled) {
+      await _locationRepository.openLocationSettings();
+    } else if (_locationFailureType ==
+            LocationFailureType.permissionDeniedForever ||
+        _locationFailureType == LocationFailureType.permissionDenied) {
+      await _locationRepository.openAppSettings();
     }
   }
 
