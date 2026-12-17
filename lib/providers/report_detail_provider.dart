@@ -28,6 +28,7 @@ class ReportDetailProvider extends ChangeNotifier {
   String? _currentReportId;
 
   // --- State Jarak Lokasi Petugas ---
+  LocationCoordinates? _petugasCoordinates;
   double? _distanceFromPetugasMeters;
   bool _isCalculatingDistance = false;
   String? _distanceErrorMessage;
@@ -41,6 +42,7 @@ class ReportDetailProvider extends ChangeNotifier {
   ReporterSummary? get reporterSummary => _reporterSummary;
   String? get currentReportId => _currentReportId;
 
+  LocationCoordinates? get petugasCoordinates => _petugasCoordinates;
   double? get distanceFromPetugasMeters => _distanceFromPetugasMeters;
   bool get isCalculatingDistance => _isCalculatingDistance;
   String? get distanceErrorMessage => _distanceErrorMessage;
@@ -60,6 +62,29 @@ class ReportDetailProvider extends ChangeNotifier {
       return '${km.toStringAsFixed(0)} km';
     }
     return '${km.toStringAsFixed(1)} km';
+  }
+
+  /// Estimasi waktu tempuh singkat berdasarkan jarak lurus ke titik laporan.
+  String? get formattedEstimatedTravelTime {
+    final meters = _distanceFromPetugasMeters;
+    if (meters == null || !meters.isFinite || meters < 0) {
+      return null;
+    }
+    if (meters < 1000) {
+      final walkMinutes = (meters / 83.3).ceil().clamp(1, 59);
+      return '~$walkMinutes mnt jalan kaki';
+    }
+    // Asumsi kecepatan rata-rata kendaraan patroli/motor ~30 km/jam (500 m/menit).
+    final driveMinutes = (meters / 500).round().clamp(1, 999);
+    if (driveMinutes < 60) {
+      return '~$driveMinutes mnt berkendara';
+    }
+    final hours = driveMinutes ~/ 60;
+    final remMinutes = driveMinutes % 60;
+    if (remMinutes == 0) {
+      return '~$hours jam berkendara';
+    }
+    return '~$hours jam $remMinutes mnt';
   }
 
   void _safeNotify() {
@@ -159,6 +184,7 @@ class ReportDetailProvider extends ChangeNotifier {
   }
 
   void _resetDistanceState() {
+    _petugasCoordinates = null;
     _distanceFromPetugasMeters = null;
     _isCalculatingDistance = false;
     _distanceErrorMessage = null;
@@ -173,6 +199,7 @@ class ReportDetailProvider extends ChangeNotifier {
     }
 
     if (!targetReport.latitude.isFinite || !targetReport.longitude.isFinite) {
+      _petugasCoordinates = null;
       _distanceFromPetugasMeters = null;
       _distanceErrorMessage = 'Koordinat laporan tidak valid untuk dihitung.';
       _distanceFailureType = null;
@@ -187,6 +214,7 @@ class ReportDetailProvider extends ChangeNotifier {
 
     try {
       final coords = await _locationRepository.getCurrentLocation();
+      _petugasCoordinates = coords;
       _distanceFromPetugasMeters = _locationRepository.calculateDistanceMeters(
         startLatitude: coords.latitude,
         startLongitude: coords.longitude,
@@ -194,10 +222,12 @@ class ReportDetailProvider extends ChangeNotifier {
         endLongitude: targetReport.longitude,
       );
     } on LocationException catch (error) {
+      _petugasCoordinates = null;
       _distanceFromPetugasMeters = null;
       _distanceErrorMessage = error.message;
       _distanceFailureType = error.type;
     } catch (_) {
+      _petugasCoordinates = null;
       _distanceFromPetugasMeters = null;
       _distanceErrorMessage =
           'Gagal menghitung jarak dari lokasi GPS Anda. Pastikan GPS aktif.';
