@@ -4,6 +4,17 @@ import '../models/report.dart';
 import '../repositories/location_repository.dart';
 import '../repositories/report_repository.dart';
 
+/// Item laporan beserta estimasi jarak dari posisi GPS pengguna saat ini.
+class NearbyReportItem {
+  final Report report;
+  final double distanceMeters;
+
+  const NearbyReportItem({
+    required this.report,
+    required this.distanceMeters,
+  });
+}
+
 /// Provider state peta radar, laporan sekitar GPS, dan ringkasan statistik area.
 class MapProvider extends ChangeNotifier {
   final ReportRepository _reportRepository;
@@ -30,6 +41,13 @@ class MapProvider extends ChangeNotifier {
   LocationCoordinates? _currentLocation;
   bool _isLocating = false;
   String? _locationNotice;
+
+  // --- State Laporan Sekitar GPS (T11) ---
+  List<NearbyReportItem> _nearbyReports = [];
+  bool _isLoadingNearby = false;
+  String? _nearbyErrorMessage;
+  LocationFailureType? _nearbyLocationFailureType;
+  double? _maxRadiusMeters;
 
   List<Report> get allReports => List.unmodifiable(_reports);
 
@@ -64,6 +82,26 @@ class MapProvider extends ChangeNotifier {
   LocationCoordinates? get currentLocation => _currentLocation;
   bool get isLocating => _isLocating;
   String? get locationNotice => _locationNotice;
+
+  List<NearbyReportItem> get allNearbyReports =>
+      List.unmodifiable(_nearbyReports);
+
+  /// Daftar laporan terdekat terurut naik sesuai filter radius aktif (jika ada).
+  List<NearbyReportItem> get nearbyReports {
+    if (_maxRadiusMeters == null) {
+      return List.unmodifiable(_nearbyReports);
+    }
+    return List.unmodifiable(
+      _nearbyReports.where((item) => item.distanceMeters <= _maxRadiusMeters!),
+    );
+  }
+
+  bool get isLoadingNearby => _isLoadingNearby;
+  String? get nearbyErrorMessage => _nearbyErrorMessage;
+  LocationFailureType? get nearbyLocationFailureType =>
+      _nearbyLocationFailureType;
+  double? get maxRadiusMeters => _maxRadiusMeters;
+  bool get hasNearbyLocationError => _nearbyLocationFailureType != null;
 
   bool get hasActiveFilter =>
       _selectedStatus != null ||
@@ -153,6 +191,90 @@ class MapProvider extends ChangeNotifier {
     if (_locationNotice == null) return;
     _locationNotice = null;
     _safeNotify();
+  }
+
+  // ==================== NEARBY REPORTS (T11) ====================
+
+  /// Mengambil koordinat GPS terkini, memuat seluruh laporan, menghitung jarak
+  /// dari posisi perangkat, dan mengurutkannya dari yang paling dekat.
+  Future<void> loadNearbyReports({bool refresh = false}) async {
+    if (_isLoadingNearby && !refresh) {
+      return;
+    }
+
+    _isLoadingNearby = true;
+    _nearbyErrorMessage = null;
+    _nearbyLocationFailureType = null;
+    _safeNotify();
+
+    try {
+      final coords = await _locationRepository.getCurrentLocation();
+      _currentLocation = coords;
+
+      final fetched = await _reportRepository.fetchMapReports();
+      _reports = fetched;
+
+      final computed = fetched
+          .where(_hasValidCoordinates)
+          .map(
+            (report) => NearbyReportItem(
+              report: report,
+              distanceMeters: _locationRepository.calculateDistanceMeters(
+                startLatitude: coords.latitude,
+                startLongitude: coords.longitude,
+                endLatitude: report.latitude,
+                endLongitude: report.longitude,
+              ),
+            ),
+          )
+          .toList()
+        ..sort((a, b) => a.distanceMeters.compareTo(b.distanceMeters));
+
+      _nearbyReports = computed;
+    } on LocationException catch (error) {
+      _nearbyLocationFailureType = error.type;
+      _nearbyErrorMessage = error.message;
+      _nearbyReports = [];
+    } catch (error) {
+      _nearbyErrorMessage = _cleanError(error);
+    } finally {
+      _isLoadingNearby = false;
+      _safeNotify();
+    }
+  }
+
+  /// Mengatur filter jarak maksimum (meter) pada halaman Laporan Sekitar GPS.
+  void setMaxRadiusMeters(double? radiusMeters) {
+    _maxRadiusMeters = (_maxRadiusMeters == radiusMeters) ? null : radiusMeters;
+    _safeNotify();
+  }
+
+  /// Membuka pengaturan GPS atau pengaturan izin aplikasi sesuai jenis kendala lokasi.
+  Future<bool> openNearbyLocationSettings() async {
+    if (_nearbyLocationFailureType == LocationFailureType.serviceDisabled) {
+      return _locationRepository.openLocationSettings();
+    }
+    if (_nearbyLocationFailureType ==
+            LocationFailureType.permissionDeniedForever ||
+        _nearbyLocationFailureType == LocationFailureType.permissionDenied) {
+      return _locationRepository.openAppSettings();
+    }
+    return false;
+  }
+
+  /// Memformat jarak dalam meter menjadi label ringkas `m` atau `km`.
+  String formatDistance(double meters) {
+    if (!meters.isFinite || meters < 0) {
+      return '-';
+    }
+    if (meters < 1000) {
+      return '${meters.round()} m';
+    }
+    final km = meters / 1000;
+    if (km < 10) {
+      return '${km.toStringAsFixed(1)} km';
+    }
+    return '${km.round()} km';
   }
 
   /// Memilih laporan saat marker ditekan untuk menampilkan preview singkat.
