@@ -6,6 +6,7 @@ class UserProfile {
   final String fullName;
   final String phone;
   final String role;
+  final String? avatarUrl;
 
   const UserProfile({
     required this.id,
@@ -13,6 +14,7 @@ class UserProfile {
     required this.fullName,
     this.phone = '',
     required this.role,
+    this.avatarUrl,
   });
 
   factory UserProfile.fromMap(
@@ -25,6 +27,7 @@ class UserProfile {
       fullName: (map['full_name'] ?? map['name'] ?? 'Pengguna').toString(),
       phone: (map['phone'] ?? '').toString(),
       role: (map['role'] ?? 'masyarakat').toString(),
+      avatarUrl: map['avatar_url']?.toString(),
     );
   }
 }
@@ -159,6 +162,7 @@ class AuthRepository {
           metadata?['full_name']?.toString() ?? 'Pengguna';
       final metadataPhone =
           metadata?['phone']?.toString() ?? '';
+      final metadataAvatarUrl = metadata?['avatar_url']?.toString();
 
       return UserProfile(
         id: userId,
@@ -166,6 +170,7 @@ class AuthRepository {
         fullName: metadataName,
         phone: metadataPhone,
         role: metadataRole,
+        avatarUrl: metadataAvatarUrl,
       );
     }
 
