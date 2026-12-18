@@ -242,15 +242,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               isPetugas ? 'Profil Petugas' : 'Profil Pelapor',
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
-            actions: [
-              IconButton(
-                tooltip: 'Edit Profil',
-                icon: const Icon(Icons.settings_outlined),
-                onPressed: profile == null
-                    ? null
-                    : () => _showEditProfileSheet(profile),
-              ),
-            ],
           ),
           body: SafeArea(
             child: _buildBody(
@@ -483,6 +474,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   _MenuCard(
                     items: [
                       _MenuItemData(
+                        icon: Icons.person_outline,
+                        iconColor: AppColors.primary,
+                        title: 'Informasi Pribadi',
+                        onTap: () => _showEditProfileSheet(profile),
+                      ),
+                      _MenuItemData(
                         icon: Icons.assignment_outlined,
                         iconColor: AppColors.primary,
                         title: 'Data Tugas & Penanganan',
@@ -550,8 +547,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ],
                   ),
-                const SizedBox(height: 12),
-                const _TeamDevelopersCard(),
                 const SizedBox(height: 12),
                 _LogoutCard(
                   isLoading: authProvider.isLoading,
