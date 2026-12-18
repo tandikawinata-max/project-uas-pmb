@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../repositories/auth_repository.dart';
 
 class AuthProvider extends ChangeNotifier {
@@ -67,8 +66,7 @@ class AuthProvider extends ChangeNotifier {
         role: role,
         phone: phone,
       );
-      final hasActiveSession =
-          Supabase.instance.client.auth.currentSession != null;
+      final hasActiveSession = _authRepository.hasActiveSession;
       _currentUser = hasActiveSession ? profile : null;
       _isLoading = false;
       notifyListeners();

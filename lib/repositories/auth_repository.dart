@@ -176,6 +176,8 @@ class AuthRepository {
     await _client.auth.signOut();
   }
 
+  bool get hasActiveSession => _client.auth.currentSession != null;
+
   String _mapAuthError(String message) {
     final lower = message.toLowerCase();
     if (lower.contains('invalid login credentials')) {
