@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
 import '../../core/app_colors.dart';
 import '../../core/app_theme.dart';
 import '../../core/constants/app_constants.dart';
@@ -255,9 +254,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           if (isPetugas) ...[
             const SizedBox(height: 12),
             _buildPetugasSummaryCard(context, feedProvider),
+            const SizedBox(height: 12),
+            _buildSpatialMenuBar(context),
           ],
-          const SizedBox(height: 12),
-          _buildSpatialMenuBar(context),
           const SizedBox(height: 12),
           Row(
             children: [
