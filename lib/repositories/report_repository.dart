@@ -1,11 +1,11 @@
 import 'dart:io';
 
-import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:path/path.dart' as p;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/constants/app_constants.dart';
 import '../core/utils/image_compressor.dart';
+import '../core/utils/validators.dart';
 import '../models/area_summary.dart';
 import '../models/offline_draft.dart';
 import '../models/report.dart';
@@ -404,7 +404,7 @@ class ReportRepository {
     try {
       String? proofImageUrl;
       if (proofImageFile != null) {
-        final compressedFile = await _compressProofImage(proofImageFile);
+        final compressedFile = await ImageCompressor.compress(proofImageFile);
         proofImageUrl = await _uploadProofImage(
           reportId: trimmedReportId,
           file: compressedFile,
@@ -461,52 +461,6 @@ class ReportRepository {
     }
   }
 
-  Future<File> _compressProofImage(File sourceFile) async {
-    final helperFile = await ImageCompressor.compress(sourceFile);
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final targetPath = p.join(
-      Directory.systemTemp.path,
-      'cekjalan_proof_$timestamp.jpg',
-    );
-
-    try {
-      final firstPass = await FlutterImageCompress.compressAndGetFile(
-        helperFile.path,
-        targetPath,
-        minWidth: 1280,
-        minHeight: 1280,
-        quality: 75,
-        format: CompressFormat.jpeg,
-      );
-
-      if (firstPass == null) {
-        return helperFile;
-      }
-
-      var resultFile = File(firstPass.path);
-      if (await resultFile.length() > 1024 * 1024) {
-        final secondTargetPath = p.join(
-          Directory.systemTemp.path,
-          'cekjalan_proof_${timestamp}_q55.jpg',
-        );
-        final secondPass = await FlutterImageCompress.compressAndGetFile(
-          resultFile.path,
-          secondTargetPath,
-          minWidth: 1024,
-          minHeight: 1024,
-          quality: 55,
-          format: CompressFormat.jpeg,
-        );
-        if (secondPass != null) {
-          resultFile = File(secondPass.path);
-        }
-      }
-      return resultFile;
-    } catch (_) {
-      return helperFile;
-    }
-  }
-
   Future<String> _uploadProofImage({
     required String reportId,
     required File file,
@@ -552,11 +506,13 @@ class ReportRepository {
     final trimmedAddress = addressLabel?.trim();
     final trimmedCvCategory = cvSuggestedCategory?.trim();
 
-    if (trimmedTitle.isEmpty) {
-      throw Exception('Judul laporan wajib diisi.');
+    final titleError = Validators.reportTitle(trimmedTitle);
+    if (titleError != null) {
+      throw Exception('$titleError.');
     }
-    if (trimmedDescription.isEmpty) {
-      throw Exception('Deskripsi laporan wajib diisi.');
+    final descriptionError = Validators.reportDescription(trimmedDescription);
+    if (descriptionError != null) {
+      throw Exception('$descriptionError.');
     }
     if (!AppConstants.reportCategories.contains(trimmedCategory)) {
       throw Exception('Kategori laporan tidak valid.');
@@ -576,10 +532,7 @@ class ReportRepository {
     }
 
     try {
-      final compressedFile = await _compressImage(
-        imageFile,
-        prefix: 'cekjalan_issue',
-      );
+      final compressedFile = await ImageCompressor.compress(imageFile);
       final imageUrl = await _uploadImageToBucket(
         file: compressedFile,
         folder: 'issues',
@@ -655,10 +608,7 @@ class ReportRepository {
     }
 
     try {
-      final compressedFile = await _compressImage(
-        localFile,
-        prefix: 'cekjalan_issue',
-      );
+      final compressedFile = await ImageCompressor.compress(localFile);
       final imageUrl = await _uploadImageToBucket(
         file: compressedFile,
         folder: 'issues',
@@ -713,52 +663,6 @@ class ReportRepository {
         rethrow;
       }
       throw Exception('Gagal mengirim draf laporan: $error');
-    }
-  }
-
-  Future<File> _compressImage(File sourceFile, {required String prefix}) async {
-    final helperFile = await ImageCompressor.compress(sourceFile);
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final targetPath = p.join(
-      Directory.systemTemp.path,
-      '${prefix}_$timestamp.jpg',
-    );
-
-    try {
-      final firstPass = await FlutterImageCompress.compressAndGetFile(
-        helperFile.path,
-        targetPath,
-        minWidth: 1280,
-        minHeight: 1280,
-        quality: 75,
-        format: CompressFormat.jpeg,
-      );
-
-      if (firstPass == null) {
-        return helperFile;
-      }
-
-      var resultFile = File(firstPass.path);
-      if (await resultFile.length() > 1024 * 1024) {
-        final secondTargetPath = p.join(
-          Directory.systemTemp.path,
-          '${prefix}_${timestamp}_q55.jpg',
-        );
-        final secondPass = await FlutterImageCompress.compressAndGetFile(
-          resultFile.path,
-          secondTargetPath,
-          minWidth: 1024,
-          minHeight: 1024,
-          quality: 55,
-          format: CompressFormat.jpeg,
-        );
-        if (secondPass != null) {
-          resultFile = File(secondPass.path);
-        }
-      }
-      return resultFile;
-    } catch (_) {
-      return helperFile;
     }
   }
 

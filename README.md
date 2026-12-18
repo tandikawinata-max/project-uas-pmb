@@ -43,3 +43,37 @@
     ├── schema.sql             # Query pembuatan tabel, Storage bucket, & aturan RLS
     └── functions/analyze-road/# Edge Function untuk memanggil Gemini Vision API
 ```
+
+### Cara Setup & Menjalankan
+
+1. **Siapkan konfigurasi `.env` dari template:**
+   - Windows (PowerShell):
+     ```powershell
+     Copy-Item .env.example .env
+     ```
+   - macOS / Linux:
+     ```bash
+     cp .env.example .env
+     ```
+   Lalu isi `SUPABASE_URL` dan `SUPABASE_ANON_KEY` milik proyek Supabase CekJalan pada file `.env` (jangan pernah commit `.env` ke Git).
+2. **Pasang dependensi Flutter:**
+   ```bash
+   flutter pub get
+   ```
+3. **Siapkan backend Supabase:**
+   - Jalankan query pada `supabase/schema.sql` di SQL Editor Supabase.
+   - Deploy Edge Function `supabase/functions/analyze-road` dan atur secret `GEMINI_API_KEY` melalui Supabase CLI (`supabase secrets set GEMINI_API_KEY=...`).
+4. **Jalankan aplikasi:**
+   ```bash
+   flutter run
+   ```
+
+### Tim Pengembang
+
+| Nama | NIM | Peran & Modul |
+| :--- | :--- | :--- |
+| Tandika | 2415051080 | Ketua — Setup Proyek, Edge Function CV, `CvScanScreen`, `CreateReportFormScreen`, `AboutTeamScreen` |
+| Mirna | 2415051018 | Auth & Profil — `LoginScreen`, `RegisterScreen`, `ProfileScreen` |
+| Trisna | 2415051072 | Feed, Pencarian & Riwayat — `HomeFeedScreen`, `SearchFilterScreen`, `MyReportsScreen` |
+| Amel | 2415051042 | Spasial, Peta GPS & Statistik — `MapRadarScreen`, `NearbyReportsScreen`, `AreaSummaryScreen` |
+| Wila | 2415051088 | Detail, Tindak Lanjut & Draft Offline — `ReportDetailScreen`, `PetugasFollowUpScreen`, `OfflineDraftScreen` |

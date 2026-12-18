@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../core/constants/app_constants.dart';
 import '../core/utils/image_compressor.dart';
+import '../core/utils/validators.dart';
 import '../models/cv_analysis_result.dart';
 import '../models/offline_draft.dart';
 import '../models/report.dart';
@@ -263,11 +264,13 @@ class ReportFormProvider extends ChangeNotifier {
     if (_imageFile == null) {
       return 'Foto kerusakan wajib dipilih terlebih dahulu.';
     }
-    if (title.trim().isEmpty) {
-      return 'Judul laporan wajib diisi.';
+    final titleError = Validators.reportTitle(title);
+    if (titleError != null) {
+      return '$titleError.';
     }
-    if (description.trim().isEmpty) {
-      return 'Deskripsi laporan wajib diisi.';
+    final descriptionError = Validators.reportDescription(description);
+    if (descriptionError != null) {
+      return '$descriptionError.';
     }
     if (!hasLocation) {
       return 'Koordinat GPS belum terkunci. Ambil lokasi GPS atau pilih titik di peta terlebih dahulu.';

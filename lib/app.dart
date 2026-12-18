@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:provider/single_child_widget.dart';
 
 import 'core/app_theme.dart';
 import 'core/constants/app_constants.dart';
@@ -31,32 +32,44 @@ import 'screens/report/cv_scan_screen.dart';
 
 /// Kerangka root aplikasi CekJalan dengan `MultiProvider` dan `MaterialApp`.
 class CekJalanApp extends StatelessWidget {
-  const CekJalanApp({super.key});
+  final List<SingleChildWidget>? providersOverride;
+
+  const CekJalanApp({super.key, this.providersOverride});
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
-      providers: [
-        ChangeNotifierProvider<AuthProvider>(create: (_) => AuthProvider()),
-        ChangeNotifierProvider<ProfileProvider>(
-          create: (_) => ProfileProvider(),
-        ),
-        ChangeNotifierProvider<CvScanProvider>(create: (_) => CvScanProvider()),
-        ChangeNotifierProvider<ReportFormProvider>(
-          create: (_) => ReportFormProvider(),
-        ),
-        ChangeNotifierProvider<FeedProvider>(create: (_) => FeedProvider()),
-        ChangeNotifierProvider<MapProvider>(create: (_) => MapProvider()),
-        ChangeNotifierProvider<ReportDetailProvider>(
-          create: (_) => ReportDetailProvider(),
-        ),
-        ChangeNotifierProvider<FollowupProvider>(
-          create: (_) => FollowupProvider(),
-        ),
-        ChangeNotifierProvider<OfflineDraftProvider>(
-          create: (_) => OfflineDraftProvider(),
-        ),
-      ],
+      providers:
+          providersOverride ??
+          [
+            ChangeNotifierProvider<AuthProvider>(
+              create: (_) => AuthProvider(),
+            ),
+            ChangeNotifierProvider<ProfileProvider>(
+              create: (_) => ProfileProvider(),
+            ),
+            ChangeNotifierProvider<CvScanProvider>(
+              create: (_) => CvScanProvider(),
+            ),
+            ChangeNotifierProvider<ReportFormProvider>(
+              create: (_) => ReportFormProvider(),
+            ),
+            ChangeNotifierProvider<FeedProvider>(
+              create: (_) => FeedProvider(),
+            ),
+            ChangeNotifierProvider<MapProvider>(
+              create: (_) => MapProvider(),
+            ),
+            ChangeNotifierProvider<ReportDetailProvider>(
+              create: (_) => ReportDetailProvider(),
+            ),
+            ChangeNotifierProvider<FollowupProvider>(
+              create: (_) => FollowupProvider(),
+            ),
+            ChangeNotifierProvider<OfflineDraftProvider>(
+              create: (_) => OfflineDraftProvider(),
+            ),
+          ],
       child: MaterialApp(
         title: AppConstants.appName,
         debugShowCheckedModeBanner: false,

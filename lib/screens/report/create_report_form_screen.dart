@@ -356,10 +356,7 @@ class _CreateReportFormScreenState extends State<CreateReportFormScreen> {
                     hintText: 'Contoh: Lubang besar di Jalan Raya Renon',
                     prefixIcon: Icon(Icons.title_rounded),
                   ),
-                  validator: (value) => Validators.requiredField(
-                    value,
-                    label: 'Judul laporan',
-                  ),
+                  validator: Validators.reportTitle,
                   onChanged: (_) => provider.clearError(),
                 ),
                 const SizedBox(height: 12),
@@ -379,10 +376,7 @@ class _CreateReportFormScreenState extends State<CreateReportFormScreen> {
                       child: Icon(Icons.description_outlined),
                     ),
                   ),
-                  validator: (value) => Validators.requiredField(
-                    value,
-                    label: 'Deskripsi laporan',
-                  ),
+                  validator: Validators.reportDescription,
                   onChanged: (_) => provider.clearError(),
                 ),
                 const SizedBox(height: 12),
