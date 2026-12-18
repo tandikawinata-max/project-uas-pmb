@@ -141,6 +141,13 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             ),
           ],
           IconButton(
+            tooltip: 'Tentang Tim',
+            icon: const Icon(Icons.info_outline_rounded),
+            onPressed: () {
+              Navigator.pushNamed(context, '/about-team');
+            },
+          ),
+          IconButton(
             tooltip: 'Profil Saya',
             icon: const Icon(Icons.person_outline_rounded),
             onPressed: () {
@@ -248,9 +255,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           if (isPetugas) ...[
             const SizedBox(height: 12),
             _buildPetugasSummaryCard(context, feedProvider),
-            const SizedBox(height: 12),
-            _buildSpatialMenuBar(context),
           ],
+          const SizedBox(height: 12),
+          _buildSpatialMenuBar(context),
           const SizedBox(height: 12),
           Row(
             children: [
