@@ -13,13 +13,14 @@ class ProfileProvider extends ChangeNotifier {
     ProfileRepository? profileRepository,
     ReportRepository? reportRepository,
     OfflineDraftRepository? offlineDraftRepository,
-  })  : _profileRepository = profileRepository ?? ProfileRepository(),
-        _reportRepository = reportRepository ?? ReportRepository(),
-        _offlineDraftRepository =
-            offlineDraftRepository ?? OfflineDraftRepository();
+  }) : _profileRepository = profileRepository ?? ProfileRepository(),
+       _reportRepository = reportRepository ?? ReportRepository(),
+       _offlineDraftRepository =
+           offlineDraftRepository ?? OfflineDraftRepository();
 
   bool _isLoading = false;
   bool _isUpdating = false;
+  bool _isUploadingAvatar = false;
   String? _errorMessage;
   UserProfile? _profile;
 
@@ -35,6 +36,7 @@ class ProfileProvider extends ChangeNotifier {
 
   bool get isLoading => _isLoading;
   bool get isUpdating => _isUpdating;
+  bool get isUploadingAvatar => _isUploadingAvatar;
   String? get errorMessage => _errorMessage;
   UserProfile? get profile => _profile;
 
@@ -66,6 +68,7 @@ class ProfileProvider extends ChangeNotifier {
     _errorMessage = null;
     _isLoading = false;
     _isUpdating = false;
+    _isUploadingAvatar = false;
     _isLoadingStats = false;
     _hasLoadedStats = false;
     _pelaporTotalReports = 0;
@@ -100,10 +103,7 @@ class ProfileProvider extends ChangeNotifier {
     final activeProfile = _profile ?? fallbackProfile;
     if (activeProfile != null) {
       final isPetugas = activeProfile.role.trim().toLowerCase() == 'petugas';
-      await loadProfileStats(
-        userId: activeProfile.id,
-        isPetugas: isPetugas,
-      );
+      await loadProfileStats(userId: activeProfile.id, isPetugas: isPetugas);
     }
   }
 
@@ -220,6 +220,23 @@ class ProfileProvider extends ChangeNotifier {
       _isUpdating = false;
       notifyListeners();
       return false;
+    }
+  }
+
+  Future<bool> uploadAvatar(Uint8List bytes, String fileExt) async {
+    _isUploadingAvatar = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      _profile = await _profileRepository.uploadAvatar(bytes, fileExt);
+      return true;
+    } catch (error) {
+      _errorMessage = error.toString().replaceFirst('Exception: ', '');
+      return false;
+    } finally {
+      _isUploadingAvatar = false;
+      notifyListeners();
     }
   }
 }
