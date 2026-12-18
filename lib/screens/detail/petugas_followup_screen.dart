@@ -463,17 +463,15 @@ class _NotesSection extends StatelessWidget {
                 alignLabelWithHint: true,
               ),
               validator: (value) {
-                final requiredMessage = Validators.requiredField(
-                  value,
-                  label: 'Catatan tindak lanjut',
-                );
-                if (requiredMessage != null) {
-                  return requiredMessage;
-                }
-                if (value!.trim().length < FollowupProvider.minNotesLength) {
-                  return 'Catatan tindak lanjut minimal ${FollowupProvider.minNotesLength} karakter';
-                }
-                return null;
+                return Validators.requiredField(
+                      value,
+                      label: 'Catatan tindak lanjut',
+                    ) ??
+                    Validators.minLength(
+                      value,
+                      min: FollowupProvider.minNotesLength,
+                      label: 'Catatan tindak lanjut',
+                    );
               },
             ),
           ],

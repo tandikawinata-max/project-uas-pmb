@@ -1,11 +1,13 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'auth_repository.dart';
+
+import '../models/user_profile.dart';
 
 class ProfileRepository {
-  final SupabaseClient _client;
+  final SupabaseClient? _injectedClient;
 
-  ProfileRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+  ProfileRepository({SupabaseClient? client}) : _injectedClient = client;
+
+  SupabaseClient get _client => _injectedClient ?? Supabase.instance.client;
 
   Future<UserProfile?> fetchCurrentProfile() async {
     final user = _client.auth.currentUser;
@@ -16,33 +18,29 @@ class ProfileRepository {
     try {
       final data = await _client
           .from('profiles')
-          .select()
+          .select('id, full_name, email, role, created_at, updated_at')
           .eq('id', user.id)
           .maybeSingle();
 
       if (data == null) {
         final metadata = user.userMetadata;
+        final rawName = (metadata?['full_name'] ?? '').toString().trim();
         return UserProfile(
           id: user.id,
           email: user.email ?? '',
-          fullName: (metadata?['full_name'] ?? 'Pengguna').toString(),
-          phone: (metadata?['phone'] ?? '').toString(),
-          role: (metadata?['role'] ?? 'masyarakat').toString(),
+          fullName: rawName.isNotEmpty ? rawName : 'Pengguna',
+          role: UserProfile.normalizeRole(metadata?['role']?.toString()),
         );
       }
 
-      return UserProfile.fromMap(
+      return UserProfile.fromJson(
         data,
         fallbackEmail: user.email ?? '',
       );
     } on PostgrestException catch (e) {
       throw Exception('Gagal memuat data profil: ${e.message}');
     } catch (e) {
-      final raw = e.toString().toLowerCase();
-      if (raw.contains('socket') ||
-          raw.contains('network') ||
-          raw.contains('failed host lookup') ||
-          raw.contains('connection')) {
+      if (_isNetworkError(e)) {
         throw Exception(
           'Koneksi jaringan bermasalah. Periksa internet Anda lalu coba lagi.',
         );
@@ -53,7 +51,6 @@ class ProfileRepository {
 
   Future<UserProfile> updateCurrentProfile({
     required String fullName,
-    required String phone,
   }) async {
     final user = _client.auth.currentUser;
     if (user == null) {
@@ -61,31 +58,31 @@ class ProfileRepository {
     }
 
     final cleanName = fullName.trim();
-    final cleanPhone = phone.trim();
+    if (cleanName.isEmpty) {
+      throw Exception('Nama lengkap wajib diisi.');
+    }
 
     try {
       final updated = await _client
           .from('profiles')
           .update({
             'full_name': cleanName,
-            'phone': cleanPhone,
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', user.id)
-          .select()
+          .select('id, full_name, email, role, created_at, updated_at')
           .maybeSingle();
 
       await _client.auth.updateUser(
         UserAttributes(
           data: {
             'full_name': cleanName,
-            'phone': cleanPhone,
           },
         ),
       );
 
       if (updated != null) {
-        return UserProfile.fromMap(
+        return UserProfile.fromJson(
           updated,
           fallbackEmail: user.email ?? '',
         );
@@ -96,24 +93,27 @@ class ProfileRepository {
         id: user.id,
         email: user.email ?? '',
         fullName: cleanName,
-        phone: cleanPhone,
-        role: (metadata?['role'] ?? 'masyarakat').toString(),
+        role: UserProfile.normalizeRole(metadata?['role']?.toString()),
       );
     } on PostgrestException catch (e) {
       throw Exception('Gagal memperbarui profil: ${e.message}');
     } on AuthException catch (e) {
       throw Exception('Gagal menyinkronkan profil akun: ${e.message}');
     } catch (e) {
-      final raw = e.toString().toLowerCase();
-      if (raw.contains('socket') ||
-          raw.contains('network') ||
-          raw.contains('failed host lookup') ||
-          raw.contains('connection')) {
+      if (_isNetworkError(e)) {
         throw Exception(
           'Koneksi jaringan bermasalah. Periksa internet Anda lalu coba lagi.',
         );
       }
       rethrow;
     }
+  }
+
+  bool _isNetworkError(Object error) {
+    final raw = error.toString().toLowerCase();
+    return raw.contains('socket') ||
+        raw.contains('network') ||
+        raw.contains('failed host lookup') ||
+        raw.contains('connection');
   }
 }

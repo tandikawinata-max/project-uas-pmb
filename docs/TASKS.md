@@ -46,7 +46,7 @@ Seluruh 15 task dibagi secara **vertikal (UI Screen + Provider + Repository)** u
 
 ### T04 — Login Pengguna (`LoginScreen`)
 - **Penanggung Jawab:** Mirna
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **File/Folder Utama:** `lib/repositories/auth_repository.dart`, `lib/providers/auth_provider.dart`, `lib/screens/auth/login_screen.dart`
 - **Acceptance Criteria:**
   - Form memvalidasi email valid dan password minimal 6 karakter sebelum memanggil `AuthProvider.login()`.
@@ -55,7 +55,7 @@ Seluruh 15 task dibagi secara **vertikal (UI Screen + Provider + Repository)** u
 
 ### T05 — Registrasi Akun & Peran Demo (`RegisterScreen`)
 - **Penanggung Jawab:** Mirna
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **File/Folder Utama:** `lib/repositories/auth_repository.dart`, `lib/providers/auth_provider.dart`, `lib/screens/auth/register_screen.dart`
 - **Acceptance Criteria:**
   - Form memvalidasi nama lengkap, email, password, konfirmasi password, dan pilihan peran (`Pelapor` / `Petugas`) untuk kebutuhan demo MVP tanpa verifikasi OTP.
@@ -64,7 +64,7 @@ Seluruh 15 task dibagi secara **vertikal (UI Screen + Provider + Repository)** u
 
 ### T06 — Manajemen Profil & Logout (`ProfileScreen`)
 - **Penanggung Jawab:** Mirna
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **File/Folder Utama:** `lib/repositories/profile_repository.dart`, `lib/providers/profile_provider.dart`, `lib/screens/profile/profile_screen.dart`
 - **Acceptance Criteria:**
   - Menampilkan nama lengkap, email, dan badge peran (`Pelapor`/`Petugas`) dari `ProfileProvider` dengan state `loading`, `empty`, dan `error`.
@@ -100,7 +100,7 @@ Seluruh 15 task dibagi secara **vertikal (UI Screen + Provider + Repository)** u
 
 ### T10 — Peta Radar OpenStreetMap (`MapRadarScreen`)
 - **Penanggung Jawab:** Amel
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **File/Folder Utama:** `lib/repositories/report_repository.dart`, `lib/providers/map_provider.dart`, `lib/screens/map/map_radar_screen.dart`
 - **Acceptance Criteria:**
   - Merender peta OpenStreetMap via `flutter_map` dan menampilkan marker seluruh laporan sesuai koordinat `latitude`/`longitude`.
@@ -109,7 +109,7 @@ Seluruh 15 task dibagi secara **vertikal (UI Screen + Provider + Repository)** u
 
 ### T11 — Daftar Laporan Sekitar GPS (`NearbyReportsScreen`)
 - **Penanggung Jawab:** Amel
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **File/Folder Utama:** `lib/repositories/location_repository.dart`, `lib/providers/map_provider.dart`, `lib/screens/map/nearby_reports_screen.dart`
 - **Acceptance Criteria:**
   - Mengambil koordinat GPS perangkat saat ini via `LocationRepository` dan menghitung jarak ke tiap laporan.
@@ -118,7 +118,7 @@ Seluruh 15 task dibagi secara **vertikal (UI Screen + Provider + Repository)** u
 
 ### T12 — Ringkasan Statistik Area (`AreaSummaryScreen`)
 - **Penanggung Jawab:** Amel
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **File/Folder Utama:** `lib/models/area_summary.dart`, `lib/repositories/report_repository.dart`, `lib/providers/map_provider.dart`, `lib/screens/map/area_summary_screen.dart`
 - **Acceptance Criteria:**
   - Menampilkan agregasi jumlah total laporan berdasarkan 3 kategori terkunci, 3 tingkat keparahan, dan 3 status penyelesaian.

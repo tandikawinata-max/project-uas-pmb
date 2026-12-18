@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../../core/constants/app_constants.dart';
+import '../../core/utils/validators.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/primary_button.dart';
 
@@ -21,11 +24,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
-  final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
-  String _selectedRole = 'masyarakat';
+  String _selectedRole = AppConstants.userRoles.first;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
 
@@ -33,45 +35,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
-    _phoneController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
   }
 
-  String? _validateName(String? value) {
-    if ((value?.trim() ?? '').isEmpty) {
-      return 'Nama lengkap wajib diisi.';
-    }
-    return null;
-  }
-
-  String? _validateEmail(String? value) {
-    final trimmed = value?.trim() ?? '';
-    if (trimmed.isEmpty) {
-      return 'Email wajib diisi.';
-    }
-    final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-    if (!emailRegex.hasMatch(trimmed)) {
-      return 'Format email tidak valid.';
-    }
-    return null;
-  }
-
-  String? _validatePassword(String? value) {
-    final password = value ?? '';
-    if (password.isEmpty) {
-      return 'Kata sandi wajib diisi.';
-    }
-    if (password.length < 6) {
-      return 'Kata sandi minimal 6 karakter.';
-    }
-    return null;
-  }
-
   String? _validateConfirmPassword(String? value) {
     if ((value ?? '') != _passwordController.text) {
-      return 'Konfirmasi kata sandi tidak cocok.';
+      return 'Konfirmasi kata sandi tidak cocok';
     }
     return null;
   }
@@ -84,7 +55,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final success = await authProvider.register(
       fullName: _nameController.text,
       email: _emailController.text,
-      phone: _phoneController.text,
       password: _passwordController.text,
       role: _selectedRole,
     );
@@ -101,7 +71,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (widget.onRegisterSuccess != null) {
         widget.onRegisterSuccess!();
       } else if (authProvider.isLoggedIn) {
-        Navigator.of(context).pushReplacementNamed('/home');
+        Navigator.of(context).pushReplacementNamed('/home-feed');
       } else {
         Navigator.of(context).pushReplacementNamed('/login');
       }
@@ -141,16 +111,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                         const SizedBox(height: 16),
                         SegmentedButton<String>(
-                          segments: const [
+                          segments: [
                             ButtonSegment(
-                              value: 'masyarakat',
-                              label: Text('Masyarakat'),
-                              icon: Icon(Icons.person_outline),
+                              value: AppConstants.userRoles[0],
+                              label: const Text('Pelapor'),
+                              icon: const Icon(Icons.person_outline),
                             ),
                             ButtonSegment(
-                              value: 'petugas',
-                              label: Text('Petugas'),
-                              icon: Icon(Icons.engineering_outlined),
+                              value: AppConstants.userRoles[1],
+                              label: const Text('Petugas'),
+                              icon: const Icon(Icons.engineering_outlined),
                             ),
                           ],
                           selected: {_selectedRole},
@@ -187,7 +157,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             labelText: 'Nama Lengkap',
                             prefixIcon: Icon(Icons.person_outline),
                           ),
-                          validator: _validateName,
+                          validator: (value) => Validators.requiredField(
+                            value,
+                            label: 'Nama lengkap',
+                          ),
                           onChanged: (_) => auth.clearError(),
                         ),
                         const SizedBox(height: 14),
@@ -201,19 +174,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             hintText: 'nama@email.com',
                             prefixIcon: Icon(Icons.email_outlined),
                           ),
-                          validator: _validateEmail,
+                          validator: Validators.email,
                           onChanged: (_) => auth.clearError(),
-                        ),
-                        const SizedBox(height: 14),
-                        TextFormField(
-                          controller: _phoneController,
-                          enabled: !auth.isLoading,
-                          keyboardType: TextInputType.phone,
-                          textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(
-                            labelText: 'No. Telepon (Opsional)',
-                            prefixIcon: Icon(Icons.phone_outlined),
-                          ),
                         ),
                         const SizedBox(height: 14),
                         TextFormField(
@@ -239,7 +201,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               ),
                             ),
                           ),
-                          validator: _validatePassword,
+                          validator: (value) =>
+                              Validators.password(value, label: 'Kata sandi'),
                           onChanged: (_) => auth.clearError(),
                         ),
                         const SizedBox(height: 14),

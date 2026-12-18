@@ -18,14 +18,26 @@ class UserProfile {
     this.updatedAt,
   });
 
-  bool get isPetugas => role == 'Petugas';
+  bool get isPetugas => role.trim().toLowerCase() == 'petugas';
 
-  factory UserProfile.fromJson(Map<String, dynamic> json) {
+  /// Menormalkan nilai peran ke salah satu nilai CHECK constraint PostgreSQL.
+  static String normalizeRole(String? rawRole) {
+    final normalized = (rawRole ?? '').trim().toLowerCase();
+    return normalized == 'petugas' ? 'Petugas' : 'Pelapor';
+  }
+
+  factory UserProfile.fromJson(
+    Map<String, dynamic> json, {
+    String fallbackEmail = '',
+  }) {
+    final rawName = (json['full_name'] ?? json['name'] ?? '').toString().trim();
+    final rawEmail = (json['email'] ?? '').toString().trim();
+
     return UserProfile(
       id: json['id']?.toString() ?? '',
-      fullName: json['full_name']?.toString() ?? '',
-      email: json['email']?.toString() ?? '',
-      role: json['role']?.toString() ?? 'Pelapor',
+      fullName: rawName.isNotEmpty ? rawName : 'Pengguna',
+      email: rawEmail.isNotEmpty ? rawEmail : fallbackEmail.trim(),
+      role: normalizeRole(json['role']?.toString()),
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString())
           : null,

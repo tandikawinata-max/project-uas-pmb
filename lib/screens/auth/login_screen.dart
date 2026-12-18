@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../../core/app_colors.dart';
+import '../../core/utils/validators.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/primary_button.dart';
 
@@ -22,28 +25,12 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
-  String _selectedRole = 'Pelapor';
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
-  }
-
-  String? _validateEmail(String? value) {
-    final trimmed = value?.trim() ?? '';
-    if (trimmed.isEmpty) return 'Email wajib diisi.';
-    final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-    if (!emailRegex.hasMatch(trimmed)) return 'Format email tidak valid.';
-    return null;
-  }
-
-  String? _validatePassword(String? value) {
-    final password = value ?? '';
-    if (password.isEmpty) return 'Kata sandi wajib diisi.';
-    if (password.length < 6) return 'Kata sandi minimal 6 karakter.';
-    return null;
   }
 
   Future<void> _handleSubmit() async {
@@ -63,7 +50,7 @@ class _LoginScreenState extends State<LoginScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Selamat datang, ${user?.fullName ?? 'Pengguna'} (${user?.role ?? _selectedRole})',
+            'Selamat datang, ${user?.fullName ?? 'Pengguna'} (${user?.role ?? 'Pelapor'})',
           ),
         ),
       );
@@ -119,7 +106,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             child: const Icon(
                               Icons.add_road_rounded,
-                              color: Colors.white,
+                              color: AppColors.textOnPrimary,
                               size: 38,
                             ),
                           ),
@@ -138,48 +125,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           'Masuk ke Akun Anda',
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            color: Colors.black54,
+                            color: AppColors.textSecondary,
                           ),
                         ),
-                        const SizedBox(height: 20),
-                        Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: primary.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(30),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: _RolePill(
-                                  label: 'Pelapor',
-                                  icon: Icons.person_outline,
-                                  selected: _selectedRole == 'Pelapor',
-                                  primaryColor: primary,
-                                  onTap: auth.isLoading
-                                      ? null
-                                      : () => setState(
-                                          () => _selectedRole = 'Pelapor',
-                                        ),
-                                ),
-                              ),
-                              Expanded(
-                                child: _RolePill(
-                                  label: 'Petugas',
-                                  icon: Icons.engineering_outlined,
-                                  selected: _selectedRole == 'Petugas',
-                                  primaryColor: primary,
-                                  onTap: auth.isLoading
-                                      ? null
-                                      : () => setState(
-                                          () => _selectedRole = 'Petugas',
-                                        ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 24),
                         if (auth.errorMessage != null) ...[
                           Container(
                             padding: const EdgeInsets.all(12),
@@ -217,7 +166,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             hintText: 'nama@email.com',
                             prefixIcon: Icon(Icons.email_outlined),
                           ),
-                          validator: _validateEmail,
+                          validator: Validators.email,
                           onChanged: (_) => auth.clearError(),
                         ),
                         const SizedBox(height: 14),
@@ -246,7 +195,8 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                           ),
-                          validator: _validatePassword,
+                          validator: (value) =>
+                              Validators.password(value, label: 'Kata sandi'),
                           onChanged: (_) => auth.clearError(),
                         ),
                         const SizedBox(height: 22),
@@ -289,52 +239,6 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RolePill extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final Color primaryColor;
-  final VoidCallback? onTap;
-
-  const _RolePill({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.primaryColor,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(26),
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-        decoration: BoxDecoration(
-          color: selected ? primaryColor : Colors.transparent,
-          borderRadius: BorderRadius.circular(26),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 18, color: selected ? Colors.white : primaryColor),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: selected ? Colors.white : primaryColor,
-              ),
-            ),
-          ],
         ),
       ),
     );

@@ -1,39 +1,15 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-class UserProfile {
-  final String id;
-  final String email;
-  final String fullName;
-  final String phone;
-  final String role;
-
-  const UserProfile({
-    required this.id,
-    required this.email,
-    required this.fullName,
-    this.phone = '',
-    required this.role,
-  });
-
-  factory UserProfile.fromMap(
-    Map<String, dynamic> map, {
-    String fallbackEmail = '',
-  }) {
-    return UserProfile(
-      id: (map['id'] ?? '').toString(),
-      email: (map['email'] ?? fallbackEmail).toString(),
-      fullName: (map['full_name'] ?? map['name'] ?? 'Pengguna').toString(),
-      phone: (map['phone'] ?? '').toString(),
-      role: (map['role'] ?? 'masyarakat').toString(),
-    );
-  }
-}
+import '../models/user_profile.dart';
 
 class AuthRepository {
-  final SupabaseClient _client;
+  final SupabaseClient? _injectedClient;
 
-  AuthRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+  AuthRepository({SupabaseClient? client}) : _injectedClient = client;
+
+  SupabaseClient get _client => _injectedClient ?? Supabase.instance.client;
+
+  bool get hasActiveSession => _client.auth.currentSession != null;
 
   Future<UserProfile> login({
     required String email,
@@ -59,11 +35,7 @@ class AuthRepository {
     } on PostgrestException catch (e) {
       throw Exception('Gagal memuat profil pengguna: ${e.message}');
     } catch (e) {
-      final raw = e.toString().toLowerCase();
-      if (raw.contains('socket') ||
-          raw.contains('network') ||
-          raw.contains('failed host lookup') ||
-          raw.contains('connection')) {
+      if (_isNetworkError(e)) {
         throw Exception(
           'Koneksi jaringan bermasalah. Periksa internet Anda lalu coba lagi.',
         );
@@ -77,13 +49,10 @@ class AuthRepository {
     required String email,
     required String password,
     required String role,
-    String phone = '',
   }) async {
     final cleanEmail = email.trim();
     final cleanName = fullName.trim();
-    final cleanPhone = phone.trim();
-    final normalizedRole =
-        role.trim().toLowerCase() == 'petugas' ? 'petugas' : 'masyarakat';
+    final normalizedRole = UserProfile.normalizeRole(role);
 
     try {
       final response = await _client.auth.signUp(
@@ -91,7 +60,6 @@ class AuthRepository {
         password: password,
         data: {
           'full_name': cleanName,
-          'phone': cleanPhone,
           'role': normalizedRole,
         },
       );
@@ -107,29 +75,23 @@ class AuthRepository {
             'id': user.id,
             'email': cleanEmail,
             'full_name': cleanName,
-            'phone': cleanPhone,
             'role': normalizedRole,
           });
         } on PostgrestException {
-          // Diabaikan jika baris profil sudah otomatis dibuat oleh trigger database
+          // Diabaikan jika baris profil sudah otomatis dibuat oleh trigger database.
         }
       }
 
       return UserProfile(
         id: user.id,
         email: cleanEmail,
-        fullName: cleanName,
-        phone: cleanPhone,
+        fullName: cleanName.isNotEmpty ? cleanName : 'Pengguna',
         role: normalizedRole,
       );
     } on AuthException catch (e) {
       throw Exception(_mapAuthError(e.message));
     } catch (e) {
-      final raw = e.toString().toLowerCase();
-      if (raw.contains('socket') ||
-          raw.contains('network') ||
-          raw.contains('failed host lookup') ||
-          raw.contains('connection')) {
+      if (_isNetworkError(e)) {
         throw Exception(
           'Koneksi jaringan bermasalah. Periksa internet Anda lalu coba lagi.',
         );
@@ -147,33 +109,38 @@ class AuthRepository {
   }) async {
     final data = await _client
         .from('profiles')
-        .select()
+        .select('id, full_name, email, role, created_at, updated_at')
         .eq('id', userId)
         .maybeSingle();
 
     if (data == null) {
       final metadata = _client.auth.currentUser?.userMetadata;
-      final metadataRole =
-          metadata?['role']?.toString() ?? 'masyarakat';
-      final metadataName =
-          metadata?['full_name']?.toString() ?? 'Pengguna';
-      final metadataPhone =
-          metadata?['phone']?.toString() ?? '';
+      final metadataRole = UserProfile.normalizeRole(
+        metadata?['role']?.toString(),
+      );
+      final rawMetadataName = (metadata?['full_name'] ?? '').toString().trim();
 
       return UserProfile(
         id: userId,
         email: fallbackEmail,
-        fullName: metadataName,
-        phone: metadataPhone,
+        fullName: rawMetadataName.isNotEmpty ? rawMetadataName : 'Pengguna',
         role: metadataRole,
       );
     }
 
-    return UserProfile.fromMap(data, fallbackEmail: fallbackEmail);
+    return UserProfile.fromJson(data, fallbackEmail: fallbackEmail);
   }
 
   Future<void> logout() async {
     await _client.auth.signOut();
+  }
+
+  bool _isNetworkError(Object error) {
+    final raw = error.toString().toLowerCase();
+    return raw.contains('socket') ||
+        raw.contains('network') ||
+        raw.contains('failed host lookup') ||
+        raw.contains('connection');
   }
 
   String _mapAuthError(String message) {

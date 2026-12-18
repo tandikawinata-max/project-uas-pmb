@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import '../repositories/auth_repository.dart';
+import '../models/user_profile.dart';
 import '../repositories/offline_draft_repository.dart';
 import '../repositories/profile_repository.dart';
 import '../repositories/report_repository.dart';
@@ -200,7 +200,6 @@ class ProfileProvider extends ChangeNotifier {
 
   Future<bool> updateProfile({
     required String fullName,
-    required String phone,
   }) async {
     _isUpdating = true;
     _errorMessage = null;
@@ -209,7 +208,6 @@ class ProfileProvider extends ChangeNotifier {
     try {
       final updated = await _profileRepository.updateCurrentProfile(
         fullName: fullName,
-        phone: phone,
       );
       _profile = updated;
       _isUpdating = false;

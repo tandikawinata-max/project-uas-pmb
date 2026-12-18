@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_colors.dart';
+import '../../core/app_theme.dart';
+import '../../core/utils/validators.dart';
+import '../../models/user_profile.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/profile_provider.dart';
-import '../../repositories/auth_repository.dart';
+import '../../widgets/app_state_widget.dart';
 import '../../widgets/primary_button.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -142,13 +145,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         final isPetugas = profile != null && _isPetugasRole(profile.role);
         final headerBg = isPetugas
             ? AppColors.primary
-            : const Color(0xFF1D4ED8);
+            : AppColors.statusDiproses;
 
         return Scaffold(
-          backgroundColor: const Color(0xFFF3F6FA),
+          backgroundColor: AppColors.background,
           appBar: AppBar(
             backgroundColor: headerBg,
-            foregroundColor: Colors.white,
+            foregroundColor: AppColors.textOnPrimary,
             elevation: 0,
             centerTitle: true,
             title: Text(
@@ -191,85 +194,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required AuthProvider authProvider,
   }) {
     if (profileProvider.isLoading && profile == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const AppLoadingView(message: 'Memuat data profil...');
     }
 
     if (profileProvider.errorMessage != null && profile == null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.error_outline,
-                size: 52,
-                color: theme.colorScheme.error,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Gagal Memuat Profil',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(profileProvider.errorMessage!, textAlign: TextAlign.center),
-              const SizedBox(height: 18),
-              PrimaryButton(
-                label: 'Coba Lagi',
-                onPressed: () => profileProvider.loadProfile(
-                  fallbackProfile: authProvider.currentUser,
-                ),
-              ),
-            ],
-          ),
+      return AppErrorView(
+        message: profileProvider.errorMessage!,
+        onRetry: () => profileProvider.loadProfile(
+          fallbackProfile: authProvider.currentUser,
         ),
       );
     }
 
     if (profile == null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.person_off_outlined,
-                size: 52,
-                color: AppColors.primary,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Data Pengguna Tidak Tersedia',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Sesi masuk Anda belum aktif atau sudah berakhir. Silakan masuk kembali.',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 18),
-              PrimaryButton(
-                label: 'Ke Halaman Masuk',
-                onPressed: () {
-                  Navigator.of(
-                    context,
-                  ).pushNamedAndRemoveUntil('/login', (route) => false);
-                },
-              ),
-            ],
-          ),
-        ),
+      return AppEmptyView(
+        icon: Icons.person_off_outlined,
+        title: 'Data Pengguna Tidak Tersedia',
+        subtitle:
+            'Sesi masuk Anda belum aktif atau sudah berakhir. Silakan masuk kembali.',
+        actionLabel: 'Ke Halaman Masuk',
+        onAction: () {
+          Navigator.of(
+            context,
+          ).pushNamedAndRemoveUntil('/login', (route) => false);
+        },
       );
     }
-
-    final phoneDisplay = profile.phone.trim().isNotEmpty
-        ? profile.phone.trim()
-        : '-';
 
     return RefreshIndicator(
       onRefresh: () => profileProvider.loadProfile(
@@ -277,7 +227,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        padding: const EdgeInsets.fromLTRB(
+          AppTheme.standardPadding,
+          AppTheme.standardPadding,
+          AppTheme.standardPadding,
+          28,
+        ),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460),
@@ -305,7 +260,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   isPetugas: isPetugas,
                   headerBg: headerBg,
                   initials: _getInitials(profile.fullName),
-                  phoneDisplay: phoneDisplay,
                 ),
                 const SizedBox(height: 12),
                 if (isPetugas)
@@ -393,6 +347,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   _MenuCard(
                     items: [
                       _MenuItemData(
+                        icon: Icons.person_outline,
+                        iconColor: AppColors.primary,
+                        title: 'Informasi Pribadi',
+                        onTap: () => _showEditProfileSheet(profile),
+                      ),
+                      _MenuItemData(
                         icon: Icons.assignment_outlined,
                         iconColor: AppColors.primary,
                         title: 'Data Tugas & Penanganan',
@@ -402,31 +362,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                       _MenuItemData(
-                        icon: Icons.description_outlined,
-                        iconColor: AppColors.primary,
-                        title: 'Laporan Ditugaskan',
-                        onTap: () => _showInfoDialog(
-                          'Laporan Ditugaskan',
-                          'Daftar tiket laporan jalan yang sedang ditugaskan kepada petugas.',
-                        ),
-                      ),
-                      _MenuItemData(
-                        icon: Icons.history,
-                        iconColor: AppColors.primary,
-                        title: 'Riwayat Penanganan',
-                        onTap: () => _showInfoDialog(
-                          'Riwayat Penanganan',
-                          'Arsip laporan yang telah selesai diperbaiki dan diverifikasi.',
-                        ),
-                      ),
-                      _MenuItemData(
                         icon: Icons.construction_outlined,
                         iconColor: AppColors.primary,
                         title: 'Peralatan & Tim',
                         onTap: () => _showInfoDialog(
                           'Peralatan & Tim',
-                          'Unit lapangan: Petugas Lapangan • Dinas PU\nKontak: $phoneDisplay',
+                          'Unit lapangan: Petugas Lapangan • Dinas PU\nEmail: ${profile.email}',
                         ),
+                      ),
+                      _MenuItemData(
+                        icon: Icons.groups_outlined,
+                        iconColor: AppColors.primary,
+                        title: 'Tentang CekJalan & Tim',
+                        onTap: () =>
+                            Navigator.of(context).pushNamed('/about-team'),
                       ),
                     ],
                   )
@@ -435,36 +384,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     items: [
                       _MenuItemData(
                         icon: Icons.person_outline,
-                        iconColor: const Color(0xFF2563EB),
+                        iconColor: AppColors.statusDiproses,
                         title: 'Informasi Pribadi',
                         onTap: () => _showEditProfileSheet(profile),
                       ),
                       _MenuItemData(
                         icon: Icons.description_outlined,
-                        iconColor: const Color(0xFF2563EB),
+                        iconColor: AppColors.statusDiproses,
                         title: 'Laporan Saya',
-                        onTap: () => _showInfoDialog(
-                          'Laporan Saya',
-                          'Nama: ${profile.fullName}\nEmail: ${profile.email}\nNo. Telepon: $phoneDisplay',
-                        ),
-                      ),
-                      _MenuItemData(
-                        icon: Icons.history,
-                        iconColor: const Color(0xFF2563EB),
-                        title: 'Riwayat Kontribusi',
-                        onTap: () => _showInfoDialog(
-                          'Riwayat Kontribusi',
-                          'Kontribusi pelaporan kondisi jalan oleh ${profile.fullName}.',
-                        ),
+                        onTap: () =>
+                            Navigator.of(context).pushNamed('/my-reports'),
                       ),
                       _MenuItemData(
                         icon: Icons.verified_user_outlined,
-                        iconColor: const Color(0xFF2563EB),
+                        iconColor: AppColors.statusDiproses,
                         title: 'Keamanan Akun',
                         onTap: () => _showInfoDialog(
                           'Keamanan Akun',
-                          'Akun terdaftar dengan email ${profile.email}.',
+                          'Akun terdaftar sebagai ${profile.role} dengan email ${profile.email}.',
                         ),
+                      ),
+                      _MenuItemData(
+                        icon: Icons.groups_outlined,
+                        iconColor: AppColors.statusDiproses,
+                        title: 'Tentang CekJalan & Tim',
+                        onTap: () =>
+                            Navigator.of(context).pushNamed('/about-team'),
                       ),
                     ],
                   ),
@@ -487,14 +432,12 @@ class _IdentityCard extends StatelessWidget {
   final bool isPetugas;
   final Color headerBg;
   final String initials;
-  final String phoneDisplay;
 
   const _IdentityCard({
     required this.profile,
     required this.isPetugas,
     required this.headerBg,
     required this.initials,
-    required this.phoneDisplay,
   });
 
   @override
@@ -504,15 +447,9 @@ class _IdentityCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -551,16 +488,14 @@ class _IdentityCard extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: isPetugas
-                            ? const Color(0xFF0284C7)
-                            : const Color(0xFF16A34A),
+                            ? AppColors.primary
+                            : AppColors.statusSelesai,
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        isPetugas
-                            ? 'Petugas Lapangan • Dinas PU'
-                            : 'Masyarakat • Pelapor Aktif',
+                        isPetugas ? 'Petugas • Dinas PU' : 'Pelapor Aktif',
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: AppColors.textOnPrimary,
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                         ),
@@ -574,19 +509,17 @@ class _IdentityCard extends StatelessWidget {
                               ? Icons.badge_outlined
                               : Icons.email_outlined,
                           size: 14,
-                          color: Colors.grey[700],
+                          color: AppColors.textSecondary,
                         ),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
-                            isPetugas
-                                ? '${profile.email} • $phoneDisplay'
-                                : profile.email,
+                            profile.email,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 12,
-                              color: Colors.grey[700],
+                              color: AppColors.textSecondary,
                             ),
                           ),
                         ),
@@ -602,14 +535,14 @@ class _IdentityCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               decoration: BoxDecoration(
-                color: const Color(0xFFE0F2FE),
+                color: AppColors.primary.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Text(
                 'Petugas Lapangan (Dinas Pekerjaan Umum / PU)',
                 style: TextStyle(
                   fontSize: 11.5,
-                  color: Color(0xFF0369A1),
+                  color: AppColors.primary,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -639,15 +572,9 @@ class _StatCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         children: [
@@ -655,14 +582,21 @@ class _StatCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             value,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textPrimary,
+            ),
           ),
           const SizedBox(height: 2),
           Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+            style: const TextStyle(
+              fontSize: 11,
+              color: AppColors.textSecondary,
+            ),
           ),
         ],
       ),
@@ -693,15 +627,9 @@ class _MenuCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         children: [
@@ -714,17 +642,18 @@ class _MenuCard extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w500,
+                  color: AppColors.textPrimary,
                 ),
               ),
-              trailing: Icon(
+              trailing: const Icon(
                 Icons.chevron_right,
-                color: Colors.grey[400],
+                color: AppColors.textMuted,
                 size: 20,
               ),
               onTap: items[i].onTap,
             ),
             if (i < items.length - 1)
-              Divider(height: 1, indent: 48, color: Colors.grey[200]),
+              const Divider(height: 1, indent: 48, color: AppColors.border),
           ],
         ],
       ),
@@ -744,15 +673,9 @@ class _LogoutCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: AppColors.border),
       ),
       child: ListTile(
         dense: true,
@@ -794,20 +717,17 @@ class _EditProfileSheetContent extends StatefulWidget {
 class _EditProfileSheetContentState extends State<_EditProfileSheetContent> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
-  late final TextEditingController _phoneController;
   String? _localError;
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.profile.fullName);
-    _phoneController = TextEditingController(text: widget.profile.phone);
   }
 
   @override
   void dispose() {
     _nameController.dispose();
-    _phoneController.dispose();
     super.dispose();
   }
 
@@ -871,29 +791,13 @@ class _EditProfileSheetContentState extends State<_EditProfileSheetContent> {
                 TextFormField(
                   controller: _nameController,
                   enabled: !profileProvider.isUpdating,
-                  textInputAction: TextInputAction.next,
+                  textInputAction: TextInputAction.done,
                   decoration: const InputDecoration(
                     labelText: 'Nama Lengkap',
                     prefixIcon: Icon(Icons.person_outline),
                   ),
-                  validator: (value) {
-                    if ((value?.trim() ?? '').isEmpty) {
-                      return 'Nama lengkap wajib diisi.';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _phoneController,
-                  enabled: !profileProvider.isUpdating,
-                  keyboardType: TextInputType.phone,
-                  textInputAction: TextInputAction.done,
-                  decoration: const InputDecoration(
-                    labelText: 'No. Telepon',
-                    hintText: 'Contoh: 081234567890',
-                    prefixIcon: Icon(Icons.phone_outlined),
-                  ),
+                  validator: (value) =>
+                      Validators.requiredField(value, label: 'Nama lengkap'),
                 ),
                 const SizedBox(height: 20),
                 PrimaryButton(
@@ -909,7 +813,6 @@ class _EditProfileSheetContentState extends State<_EditProfileSheetContent> {
 
                           final success = await profileProvider.updateProfile(
                             fullName: _nameController.text,
-                            phone: _phoneController.text,
                           );
 
                           if (!context.mounted) return;
